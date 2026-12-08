@@ -24,12 +24,8 @@ test('资料库按接口返回显示资料，并导航至详情、搜索和收�
   catalog.openMaterial(tap({ id: material.id }))
   catalog.openSearch()
   catalog.openFavorites()
-  catalog.openLibrary()
-  catalog.openAsk()
-  catalog.openSettings()
   assert.deepEqual(wx.routes, [
     '/pages/material/index?id=example-guide', '/pages/search/index', '/pages/favorites/index',
-    '/pages/library/index', '/pages/ask/index', '/pages/settings/index',
   ])
 })
 

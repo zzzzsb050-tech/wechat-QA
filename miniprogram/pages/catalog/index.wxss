@@ -1,16 +1,21 @@
-.search-entry {
-  width: 100%;
-  margin-bottom: 14rpx;
-  padding-left: 30rpx;
-  border-left: 8rpx solid #79d2cf;
-  background: #14293d;
-  color: #fff;
+.sample-screen { padding-top: 24rpx; }
+.sample-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-bottom: 20rpx;
+}
+.sample-actions button {
+  min-height: 82rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 14rpx;
+  font-size: 26rpx;
+}
+.sample-actions .sample-search {
+  flex: 1;
+  border-color: #c5dcdc;
+  background: #e8f3f3;
   text-align: left;
 }
-.home-actions, .sample-actions { display: flex; gap: 14rpx; }
-.home-actions { margin-bottom: 38rpx; }
-.sample-actions { margin-bottom: 14rpx; }
-.home-actions button, .sample-actions button { flex: 1; }
 .catalog-list { overflow: hidden; }
 .catalog-item { min-height: 119rpx; }
 .catalog-hover { background: #eaf5f3; }

@@ -1,28 +1,14 @@
-<view class="screen">
-  <view class="intro">
-    <text class="heading">课件索引</text>
-    <text class="subtle">向自己的资料提问，循出处读回原文。</text>
-  </view>
-  <button class="search-entry" id="home-ask" bindtap="openAsk">向资料提问</button>
-  <view class="home-actions">
-    <button class="secondary" id="home-library" bindtap="openLibrary">我的资料</button>
-    <button class="secondary" id="home-settings" bindtap="openSettings">模型设置</button>
-  </view>
-
-  <view class="section-row">
-    <text class="section-title">样例资料</text>
-    <text wx:if="{{materials.length}}" class="subtle">{{materials.length}} 份</text>
-  </view>
+<view class="screen sample-screen">
   <view class="sample-actions">
-    <button class="secondary" id="start-search" bindtap="openSearch">搜索样例</button>
+    <button class="secondary sample-search" id="start-search" bindtap="openSearch">搜索样例</button>
     <button class="secondary" id="start-favorites" bindtap="openFavorites">我的收藏</button>
   </view>
-  <view wx:if="{{loading}}" class="state">正在读取资料…</view>
+  <view wx:if="{{loading}}" class="state">正在读取样例资料…</view>
   <view wx:elif="{{error}}" class="state state-error">
     <text>{{error}}</text>
     <button class="secondary" bindtap="loadMaterials">重新加载</button>
   </view>
-  <view wx:elif="{{!materials.length}}" class="state">资料库暂无可检索的资料。</view>
+  <view wx:elif="{{!materials.length}}" class="state">暂无样例资料。</view>
   <view wx:else class="card catalog-list">
     <view wx:for="{{materials}}" wx:key="id" class="page-row catalog-item" bindtap="openMaterial" data-id="{{item.id}}" hover-class="catalog-hover">
       <view class="format-tab">{{item.format}}</view>
