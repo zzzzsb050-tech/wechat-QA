@@ -13,6 +13,7 @@ __pycache__/
 *.sqlite3-*
 *.db
 *.db-*
+*.fernet
 *.log
 .DS_Store
 project.private.config.json

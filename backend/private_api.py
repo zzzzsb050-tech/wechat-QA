@@ -1,0 +1,273 @@
+"""The private document, model-settings, and answer endpoints."""
+
+import asyncio
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+import re
+from typing import Annotated
+import unicodedata
+
+from cryptography.fernet import InvalidToken
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field, StrictBool
+from starlette.datastructures import MutableHeaders, UploadFile
+from starlette.responses import JSONResponse
+
+from corpus import DocumentError, MAX_FILE_BYTES, SUPPORTED_EXTENSIONS, parse_document, retrieve
+from private_model import (
+    MODEL_NAME, NO_EVIDENCE, PROVIDERS, ProviderError, allowed_custom_urls, answer_messages,
+    cited_answer, complete, selected_base_url,
+)
+from workspace import MAX_DOCUMENTS, MissingDocument, WorkspaceLimit, WorkspaceStore
+
+
+BEARER = HTTPBearer(auto_error=False)
+PRIVATE_PATHS = {"/api/session", "/api/settings", "/api/settings/test", "/api/ask", "/api/documents"}
+MAX_JSON_BYTES = 32 * 1024
+MULTIPART_OVERHEAD = 64 * 1024
+
+
+class SettingsInput(BaseModel):
+    provider: str = Field(max_length=32)
+    base_url: str | None = Field(default=None, max_length=300)
+    model: str = Field(max_length=128)
+    api_key: str | None = Field(default=None, max_length=4096)
+    clear_api_key: StrictBool = False
+
+
+class DocumentFilter(BaseModel):
+    document_ids: list[str] | None = Field(default=None, max_length=MAX_DOCUMENTS)
+
+
+class PrivateSearchInput(DocumentFilter):
+    query: str = Field(max_length=500)
+
+
+class AnswerInput(DocumentFilter):
+    question: str = Field(max_length=500)
+
+
+class RenameInput(BaseModel):
+    name: str = Field(max_length=128)
+
+
+@dataclass(frozen=True)
+class Workspace:
+    store: WorkspaceStore
+    id: str
+
+
+class PrivateRequestPolicy:
+    """Bound private request bodies before parsing and prevent response caching."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "").rstrip("/")
+        if scope["type"] != "http" or not (path in PRIVATE_PATHS or path.startswith("/api/documents/")):
+            await self.app(scope, receive, send)
+            return
+
+        async def no_store(message):
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        if scope["method"] not in {"POST", "PUT"}:
+            await self.app(scope, receive, no_store)
+            return
+
+        limit = MAX_FILE_BYTES + MULTIPART_OVERHEAD if (
+            path == "/api/documents" and scope["method"] == "POST"
+        ) else MAX_JSON_BYTES
+        content_length = dict(scope["headers"]).get(b"content-length", b"0")
+        if not content_length.isdigit() or len(content_length) > 16:
+            await JSONResponse({"detail": "无效的请求长度。"}, 400)(scope, receive, no_store)
+            return
+        if int(content_length) > limit:
+            await JSONResponse({"detail": "请求内容超过大小限制。"}, 413)(scope, receive, no_store)
+            return
+
+        consumed = 0
+
+        async def limit_body():
+            nonlocal consumed
+            message = await receive()
+            consumed += len(message.get("body", b""))
+            if consumed > limit:
+                raise HTTPException(413, "请求内容超过大小限制。")
+            return message
+
+        await self.app(scope, limit_body, no_store)
+
+
+def workspace_identity(
+    request: Request, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
+) -> Workspace:
+    store: WorkspaceStore = request.app.state.qa_store
+    owner = store.authenticate(credentials.credentials) if credentials else None
+    if owner is None:
+        raise HTTPException(401, "工作区会话无效。", headers={"WWW-Authenticate": "Bearer"})
+    return Workspace(store, owner)
+
+
+UserWorkspace = Annotated[Workspace, Depends(workspace_identity)]
+
+
+def sanitize_name(value: str) -> str:
+    value = unicodedata.normalize("NFKC", value).replace("\\", "/").split("/")[-1]
+    value = "".join(character for character in value if not unicodedata.category(character).startswith("C"))
+    value = " ".join(value.split())
+    if not value or value in {".", ".."} or len(value) > 128:
+        raise HTTPException(422, "资料名称应为 1 至 128 个字符。")
+    return value
+
+
+def find_evidence(workspace: Workspace, text: str, selected: list[str] | None) -> list[dict]:
+    if not text:
+        raise HTTPException(422, "请输入问题或检索词。")
+    try:
+        candidates = workspace.store.get_candidates(workspace.id, selected)
+    except MissingDocument as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return retrieve(text, candidates, limit=5)
+
+
+def safe_settings(config: dict | None) -> dict:
+    if config is None:
+        preset = PROVIDERS["deepseek"]
+        return {
+            "provider": "deepseek", "base_url": preset["base_url"],
+            "model": preset["default_model"], "has_api_key": False,
+        }
+    return {
+        "provider": config["provider"], "base_url": config["base_url"], "model": config["model"],
+        "has_api_key": config["encrypted_key"] is not None,
+    }
+
+
+def create_private_router(transport=None) -> APIRouter:
+    router = APIRouter(prefix="/api")
+    allowlist = allowed_custom_urls()
+
+    def run_model(workspace: Workspace, messages: list[dict], max_tokens: int) -> str:
+        config = workspace.store.get_settings(workspace.id)
+        if not config or config["encrypted_key"] is None:
+            raise HTTPException(409, "请先在设置中填写模型 API Key。")
+        try:
+            base = selected_base_url(config["provider"], config["base_url"], allowlist)
+            key = workspace.store.decrypt_key(config["encrypted_key"])
+        except (ValueError, InvalidToken) as exc:
+            raise HTTPException(409, "保存的模型配置已不可用，请重新填写模型设置。") from exc
+        try:
+            return complete(
+                config["provider"], base, config["model"], key, messages,
+                max_tokens=max_tokens, transport=transport,
+            )
+        except ProviderError as exc:
+            raise HTTPException(exc.status, str(exc)) from exc
+
+    @router.post("/session", status_code=201)
+    def create_session(request: Request) -> dict:
+        return {"token": request.app.state.qa_store.create_session()}
+
+    @router.get("/providers")
+    def providers() -> dict:
+        return {"providers": [{"id": key, **entry} for key, entry in PROVIDERS.items()]}
+
+    @router.get("/settings")
+    def get_settings(workspace: UserWorkspace) -> dict:
+        return safe_settings(workspace.store.get_settings(workspace.id))
+
+    @router.put("/settings")
+    def update_settings(payload: SettingsInput, workspace: UserWorkspace) -> dict:
+        provider = payload.provider.strip()
+        model = payload.model.strip()
+        key = (payload.api_key or "").strip()
+        if not MODEL_NAME.fullmatch(model):
+            raise HTTPException(422, "模型名称格式无效。")
+        if (key and not re.fullmatch(r"[\x21-\x7e]+", key)) or (key and payload.clear_api_key):
+            raise HTTPException(422, "API Key 格式无效，或与清除选项冲突。")
+        try:
+            address = selected_base_url(provider, payload.base_url, allowlist)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return workspace.store.save_settings(
+            workspace.id, provider=provider, base_url=address, model=model, api_key=key,
+            clear_key=payload.clear_api_key,
+        )
+
+    @router.post("/settings/test")
+    def test_settings(workspace: UserWorkspace) -> dict:
+        run_model(workspace, [{"role": "user", "content": "只回答 OK。"}], 64)
+        return {"ok": True}
+
+    @router.get("/documents")
+    def documents(workspace: UserWorkspace) -> dict:
+        return {"documents": workspace.store.get_documents(workspace.id)}
+
+    @router.post("/documents", status_code=201)
+    async def upload_document(request: Request, workspace: UserWorkspace) -> dict:
+        async with request.form(max_files=1, max_fields=1, max_part_size=2048) as form:
+            entry = form.get("file")
+            filename = form.get("filename")
+            if not isinstance(entry, UploadFile):
+                raise HTTPException(422, "请选择要上传的文件。")
+            name = sanitize_name(filename if isinstance(filename, str) and filename else entry.filename or "")
+            suffix = PurePosixPath(name).suffix.lower()
+            if suffix not in SUPPORTED_EXTENSIONS:
+                raise HTTPException(422, "支持 PDF、TXT、MD、DOCX、PPTX 和 CSV。")
+            content = await entry.read(MAX_FILE_BYTES + 1)
+        if len(content) > MAX_FILE_BYTES:
+            raise HTTPException(413, "单份资料不超过 50 MiB。")
+        try:
+            chunks = await asyncio.to_thread(parse_document, name, content)
+            return await asyncio.to_thread(
+                workspace.store.insert_document, workspace.id, name, suffix[1:], len(content), chunks,
+            )
+        except (DocumentError, WorkspaceLimit) as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/documents/search")
+    def search_documents(payload: PrivateSearchInput, workspace: UserWorkspace) -> dict:
+        return {"results": find_evidence(workspace, payload.query.strip(), payload.document_ids)}
+
+    @router.get("/documents/{document_id}")
+    def document(document_id: str, workspace: UserWorkspace) -> dict:
+        row = workspace.store.get_document(workspace.id, document_id)
+        if row is None:
+            raise HTTPException(404, "资料不存在。")
+        return row
+
+    @router.put("/documents/{document_id}")
+    def rename_document(document_id: str, payload: RenameInput, workspace: UserWorkspace) -> dict:
+        row = workspace.store.rename_document(workspace.id, document_id, sanitize_name(payload.name))
+        if row is None:
+            raise HTTPException(404, "资料不存在。")
+        return row
+
+    @router.delete("/documents/{document_id}")
+    def delete_document(document_id: str, workspace: UserWorkspace) -> dict:
+        if not workspace.store.delete_document(workspace.id, document_id):
+            raise HTTPException(404, "资料不存在。")
+        return {"ok": True}
+
+    @router.get("/documents/{document_id}/chunks/{chunk_id}")
+    def document_chunk(document_id: str, chunk_id: str, workspace: UserWorkspace) -> dict:
+        row = workspace.store.get_chunk(workspace.id, document_id, chunk_id)
+        if row is None:
+            raise HTTPException(404, "原文位置不存在。")
+        return row
+
+    @router.post("/ask")
+    def ask(payload: AnswerInput, workspace: UserWorkspace) -> dict:
+        question = payload.question.strip()
+        sources = find_evidence(workspace, question, payload.document_ids)
+        if not sources:
+            return {"answer": NO_EVIDENCE, "citations": [], "status": "no_evidence"}
+        answer = run_model(workspace, answer_messages(question, sources), 750)
+        return cited_answer(answer, sources)
+
+    return router

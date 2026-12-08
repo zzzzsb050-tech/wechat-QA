@@ -4,13 +4,18 @@ from contextlib import asynccontextmanager, closing
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from catalog import build_catalog, connect, get_material, get_page, list_materials
 from model import ModelSettings, expand_query
+from private_api import PrivateRequestPolicy, create_private_router
 from search import lookup, tokens
+from workspace import WorkspaceStore
 
 
 BACKEND = Path(__file__).resolve().parent
@@ -21,23 +26,36 @@ class SearchRequest(BaseModel):
     expand: StrictBool = False
 
 
-def create_app(db_path: Path | None = None, materials_dir: Path | None = None) -> FastAPI:
+def create_app(
+    db_path: Path | None = None, materials_dir: Path | None = None, *,
+    qa_db_path: Path | None = None, qa_transport=None,
+) -> FastAPI:
     database = db_path or Path(os.getenv("COURSE_DB_PATH") or BACKEND / "runtime" / "catalog.sqlite3")
     course_materials = materials_dir or Path(os.getenv("COURSE_MATERIALS_DIR") or BACKEND / "samples")
     model = ModelSettings.from_environment()
+    private_database = qa_db_path or Path(os.getenv("QA_DB_PATH") or database.parent / "workspaces.sqlite3")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         build_catalog(database, course_materials)
+        app.state.qa_store = WorkspaceStore(private_database)
+        app.state.qa_store.initialize()
         yield
 
     app = FastAPI(title="课程资料检索助手", lifespan=lifespan)
+    app.add_middleware(PrivateRequestPolicy)
     preview_origin = os.getenv("COURSE_DEMO_CORS_ORIGIN")
     if preview_origin:
         app.add_middleware(
-            CORSMiddleware, allow_origins=[preview_origin], allow_methods=["GET", "POST"],
-            allow_headers=["Content-Type"],
+            CORSMiddleware, allow_origins=[preview_origin], allow_methods=["GET", "POST", "PUT", "DELETE"],
+            allow_headers=["Content-Type", "Authorization"],
         )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        if request.url.path.rstrip("/") == "/api/settings":
+            return JSONResponse({"detail": "模型设置无效，请检查服务商、地址、模型和密钥。"}, status_code=422)
+        return await request_validation_exception_handler(request, exc)
 
     @app.get("/api/health")
     def health() -> dict:
@@ -75,6 +93,7 @@ def create_app(db_path: Path | None = None, materials_dir: Path | None = None) -
             results = lookup(db, terms)
         return {"query": query, "mode": mode, "terms": terms, "results": results}
 
+    app.include_router(create_private_router(qa_transport))
     return app
 
 
