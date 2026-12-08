@@ -8,7 +8,7 @@ const material = { id: 'example-guide', title: '接口调试指南', format: 'pd
 
 test('入口注册公开检索和个人资料空间页面，每页源码与配置齐全', () => {
   const app = JSON.parse(readFileSync(path.join(mini, 'app.json'), 'utf8'))
-  assert.deepEqual(app.pages, ['catalog', 'material', 'search', 'source', 'favorites', 'library', 'document', 'ask', 'evidence', 'settings']
+  assert.deepEqual(app.pages, ['ask', 'catalog', 'material', 'search', 'source', 'favorites', 'library', 'document', 'evidence', 'settings']
     .map(name => `pages/${name}/index`))
   for (const route of app.pages) {
     for (const ext of ['js', 'json', 'wxml', 'wxss']) assert(existsSync(path.join(mini, `${route}.${ext}`)))

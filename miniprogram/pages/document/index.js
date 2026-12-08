@@ -1,5 +1,6 @@
 const { getDocument, deleteDocument } = require('../../utils/workspace')
 const { displayDocument, evidencePath } = require('../../utils/documents')
+const { openChat } = require('../../utils/chat')
 
 Page({
   data: { record: null, chunks: [], loading: false, deleting: false, error: '' },
@@ -33,8 +34,7 @@ Page({
   },
 
   askDocument() {
-    const { name } = this.data.record
-    wx.navigateTo({ url: `/pages/ask/index?id=${encodeURIComponent(this.documentId)}&name=${encodeURIComponent(name)}` })
+    openChat(this.documentId)
   },
 
   confirmDelete() {

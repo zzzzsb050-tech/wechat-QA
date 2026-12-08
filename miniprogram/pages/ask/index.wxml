@@ -1,72 +1,88 @@
-<view class="screen">
-  <view class="intro">
-    <text class="heading">问自己的资料</text>
-    <text class="subtle">回答附上编号，点一下即可核对原文。</text>
-  </view>
-  <view wx:if="{{setupError}}" class="state state-error setup-state">
-    <text>{{setupError}}</text>
-    <button class="secondary" bindtap="loadScope">重新读取资料与设置</button>
-  </view>
-  <view wx:elif="{{!ready}}" class="state setup-state">正在读取资料与模型设置…</view>
-  <view wx:elif="{{scopes.length < 2}}" class="state setup-state">
-    <text>暂无自己的资料。先导入一份课程文档。</text>
-    <button class="secondary" bindtap="openLibrary">打开我的资料</button>
-  </view>
-  <view wx:elif="{{!hasKey}}" class="state setup-state">
-    <text>保存模型密钥后即可提问。搜原文可直接使用。</text>
-    <button class="secondary" bindtap="openSettings">打开模型设置</button>
+<view class="chat-page {{keyboardHeight ? 'chat-keyboard-open' : ''}}" style="padding-bottom: {{keyboardHeight}}px">
+  <view class="chat-tools">
+    <button class="chat-tool" id="chat-library" bindtap="openLibrary">我的资料</button>
+    <button class="chat-tool" id="chat-samples" bindtap="openSamples">样例资料</button>
+    <button class="chat-tool" id="chat-settings" bindtap="openSettings">模型设置</button>
   </view>
 
-  <view class="card ask-panel">
-    <text class="field-label">资料范围</text>
-    <picker id="ask-scope" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{loading || !ready}}" bindchange="onScopeChange">
-      <view class="field scope-picker">
-        <text>{{scopeName}}</text>
-        <text class="chevron" aria-hidden="true">›</text>
+  <scroll-view class="chat-scroll" id="chat-scroll" scroll-y="{{true}}" scroll-with-animation="{{true}}" scroll-into-view="{{scrollTarget}}">
+    <view class="chat-flow">
+      <view wx:if="{{!turns.length}}" class="chat-welcome">
+        <text class="chat-heading">想从课件里找什么？</text>
+        <text class="chat-kicker">问定义、做法或条件，点出处核对原文。</text>
       </view>
-    </picker>
-    <text class="field-label question-label">问题</text>
-    <textarea class="field question-field" id="ask-question" aria-label="问题" maxlength="500" value="{{question}}" bindinput="onQuestionInput" disabled="{{loading}}" placeholder="例如：为什么真机连不上本地接口？" />
-    <text class="subtle question-privacy">点「提问」时，问题和相关原文片段会发送到你配置的模型服务。</text>
-    <view class="ask-actions">
-      <button class="primary" id="ask-submit" bindtap="onAsk" loading="{{loading && action === 'ask'}}" disabled="{{loading || !ready}}">提问</button>
-      <button class="secondary" id="ask-search" bindtap="onSearch" loading="{{loading && action === 'search'}}" disabled="{{loading || !ready}}">搜原文</button>
-    </view>
-  </view>
 
-  <view wx:if="{{loading}}" class="state">{{action === 'ask' ? '正在查找出处并生成回答…' : '正在检索资料…'}}</view>
-  <view wx:if="{{error}}" class="state state-error" id="ask-error">
-    <text>{{error}}</text>
-    <button wx:if="{{requestFailed}}" class="secondary" bindtap="retry">重新提交</button>
-  </view>
-  <view wx:if="{{status}}" class="answer-result">
-    <view class="section-row result-heading">
-      <text class="section-title">{{status === 'answered' ? '回答' : '检索结果'}}</text>
-      <text wx:if="{{status === 'answered'}}" class="subtle">AI 生成</text>
-    </view>
-    <text class="subtle submitted-question">{{submittedQuestion}}</text>
-    <view wx:if="{{status === 'answered'}}" class="card answer-card" id="ask-answer">
-      <block wx:for="{{answerParts}}" wx:key="key">
-        <text wx:if="{{item.number}}" class="answer-citation" aria-label="打开出处 {{item.number}}" bindtap="openCitation" data-number="{{item.number}}">{{item.value}}</text>
-        <text wx:else>{{item.value}}</text>
-      </block>
-    </view>
-    <view wx:elif="{{status === 'no_evidence'}}" class="state">没有找到支持这个问题的原文。试着更换关键词或扩大资料范围。</view>
-    <view wx:elif="{{status === 'uncited'}}" class="state">这次没有得到可核对的回答。点击「搜原文」查看匹配片段。</view>
+      <view wx:if="{{setupError}}" class="chat-notice chat-warning" id="chat-setup-error">
+        <text>{{setupError}}</text>
+        <button class="chat-text-button" id="chat-load-retry" bindtap="loadScope">重新读取</button>
+      </view>
+      <view wx:elif="{{setupLoading && !ready}}" class="chat-notice">正在读取资料…</view>
+      <view wx:elif="{{ready && scopes.length < 2}}" class="chat-notice">
+        <text>先导入自己的课程资料。</text>
+        <button class="chat-text-button" id="chat-needs-docs" bindtap="openLibrary">导入资料</button>
+      </view>
+      <view wx:elif="{{ready && !hasKey}}" class="chat-notice">
+        <text>配置模型后可提问。搜原文可直接使用。</text>
+        <button class="chat-text-button" id="chat-needs-key" bindtap="openSettings">配置模型</button>
+      </view>
 
-    <view wx:if="{{citations.length}}" class="citation-list">
-      <text class="section-title citation-heading">出处</text>
-      <view wx:for="{{citations}}" wx:key="id" class="card citation-card" bindtap="openCitation" data-number="{{item.number}}" hover-class="citation-hover">
-        <view class="citation-top">
-          <text class="citation-tab">[{{item.number}}]</text>
-          <view class="citation-meta">
-            <text class="citation-name">{{item.document_name}}</text>
-            <text class="subtle">{{item.locator}}</text>
-          </view>
-          <text class="chevron" aria-hidden="true">›</text>
+      <view wx:for="{{turns}}" wx:for-item="turn" wx:key="id" class="chat-turn" id="chat-turn-{{turn.id}}">
+        <view class="chat-question">
+          <text class="chat-question-text" selectable="true">{{turn.question}}</text>
+          <text class="chat-question-scope">{{turn.action === 'ask' ? '提问' : '搜原文'}} · {{turn.scopeName}}</text>
         </view>
-        <text class="citation-sample">{{item.text}}</text>
+        <view class="chat-reply">
+          <view wx:if="{{turn.status === 'pending'}}" class="chat-reply-note chat-pending" role="status">
+            <text>{{turn.action === 'ask' ? '正在查找出处并回答…' : '正在检索资料…'}}</text>
+          </view>
+          <view wx:elif="{{turn.status === 'error'}}" class="chat-reply-note chat-warning">
+            <text>{{turn.error}}</text>
+            <button class="chat-text-button retry-turn" data-turn="{{turn.id}}" bindtap="retryTurn" disabled="{{!!pendingTurnId}}">重试这一条</button>
+          </view>
+          <view wx:elif="{{turn.status === 'answered'}}" class="answer-card" id="ask-answer-{{turn.id}}">
+            <text class="answer-label">AI 回答</text>
+            <view class="answer-text">
+              <block wx:for="{{turn.answerParts}}" wx:key="key">
+                <text wx:if="{{item.number}}" class="answer-citation" aria-label="打开出处 {{item.number}}" bindtap="openCitation" data-turn="{{turn.id}}" data-number="{{item.number}}">{{item.value}}</text>
+                <text wx:else>{{item.value}}</text>
+              </block>
+            </view>
+          </view>
+          <view wx:elif="{{turn.status === 'no_evidence'}}" class="chat-reply-note">没有找到可核对的原文。试试更换关键词或扩大资料范围。</view>
+          <view wx:elif="{{turn.status === 'uncited'}}" class="chat-reply-note">本次没有生成带出处的回答。可以用「搜原文」找相应片段。</view>
+
+          <view wx:if="{{turn.citations.length}}" class="citation-list">
+            <text class="citation-heading">出处</text>
+            <view wx:for="{{turn.citations}}" wx:key="id" class="citation-card" bindtap="openCitation" data-turn="{{turn.id}}" data-number="{{item.number}}" hover-class="citation-hover">
+              <view class="citation-top">
+                <text class="citation-tab">[{{item.number}}]</text>
+                <text class="citation-name">{{item.document_name}}</text>
+                <text class="citation-locator">{{item.locator}}</text>
+              </view>
+              <text class="citation-sample">{{item.preview}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{latestAnchor}}" id="{{latestAnchor}}" class="chat-end"></view>
+    </view>
+  </scroll-view>
+
+  <view class="chat-composer-wrap">
+    <view class="chat-composer" id="chat-composer">
+      <textarea class="question-field" id="ask-question" aria-label="问题或检索词" maxlength="500" value="{{question}}" bindinput="onQuestionInput" bindblur="onComposerBlur" bindkeyboardheightchange="onKeyboardHeightChange" confirm-type="send" bindconfirm="onAsk" adjust-position="{{false}}" disable-default-padding="{{true}}" placeholder="输入问题或检索词…" />
+      <view class="composer-actions">
+        <picker id="ask-scope" class="scope-picker" aria-label="资料范围" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{!ready}}" bindchange="onScopeChange">
+          <view class="scope-button">
+            <text class="scope-label">{{scopeName}}</text>
+            <text class="scope-arrow" aria-hidden="true">⌄</text>
+          </view>
+        </picker>
+        <button class="composer-search" id="ask-search" bindtap="onSearch" disabled="{{!!pendingTurnId || !ready || !question}}">搜原文</button>
+        <button class="composer-send" id="ask-submit" bindtap="onAsk" disabled="{{!!pendingTurnId || !ready || !question}}">提问</button>
       </view>
     </view>
+    <text wx:if="{{composerError}}" class="composer-error" id="ask-error">{{composerError}}</text>
+    <text class="composer-privacy">提问会将问题和相关原文片段发送至已配置的模型。</text>
   </view>
 </view>

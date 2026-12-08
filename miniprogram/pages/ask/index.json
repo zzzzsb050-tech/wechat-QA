@@ -1,1 +1,5 @@
-{ "navigationBarTitleText": "资料问答" }
+{
+  "navigationBarTitleText": "课件索引",
+  "navigationBarBackgroundColor": "#F5F5F2",
+  "disableScroll": true
+}

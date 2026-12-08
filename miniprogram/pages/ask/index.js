@@ -12,49 +12,78 @@ function answerParts(answer, citationCount) {
 }
 
 function numberCitations(citations) {
-  return citations.map((citation, index) => ({ ...citation, number: index + 1 }))
+  return citations.map(({ id, document_id, document_name, locator, text }, index) => ({
+    id, document_id, document_name, locator, number: index + 1,
+    preview: text.length > 280 ? `${text.slice(0, 280)}…` : text,
+  }))
 }
 
 Page({
   data: {
-    question: '', submittedQuestion: '', scopeId: '', scopeName: allDocuments.name, scopeIndex: 0,
-    scopes: [allDocuments], scopeMissing: false, ready: false, setupError: '', hasKey: false,
-    loading: false, action: 'ask', status: '', error: '', requestFailed: false, citations: [], answerParts: [],
+    question: '', turns: [], pendingTurnId: 0, composerError: '', keyboardHeight: 0,
+    latestAnchor: '', scrollTarget: '', scopeId: '', scopeName: allDocuments.name,
+    scopeIndex: 0, scopes: [allDocuments], scopeMissing: false, setupLoading: false,
+    ready: false, setupError: '', hasKey: false,
   },
 
-  onLoad(options) {
-    this.setData({ scopeId: options.id || '' })
+  onLoad(options = {}) {
+    this.nextTurnId = 0
+    this.nextAnchor = 0
+    if (options.id) this.setChatScope(options.id)
   },
 
   onShow() {
     return this.loadScope()
   },
 
-  async loadScope() {
-    this.setData({ ready: false, setupError: '' })
-    try {
-      const [{ documents }, settings] = await Promise.all([listDocuments(), getSettings()])
-      const scopes = [allDocuments, ...documents.map(({ id, name }) => ({ id, name }))]
-      const scopeIndex = scopes.findIndex(item => item.id === this.data.scopeId)
-      const currentScope = scopes[scopeIndex]
-      this.setData({
-        scopes, scopeIndex: Math.max(0, scopeIndex), ready: true, hasKey: settings.has_api_key,
-        scopeMissing: !currentScope, scopeName: currentScope ? currentScope.name : '所选资料已移除',
-      })
-    } catch (error) {
-      this.setData({ setupError: error.message })
+  onHide() {
+    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 })
+  },
+
+  updateScope(scopes, scopeId) {
+    const scopeIndex = scopes.findIndex(scope => scope.id === scopeId)
+    return {
+      scopes, scopeId, scopeIndex: Math.max(0, scopeIndex), scopeMissing: scopeIndex < 0,
+      scopeName: scopeIndex < 0 ? '所选资料不可用' : scopes[scopeIndex].name,
     }
   },
 
-  onQuestionInput(event) {
-    this.setData({ question: event.detail.value, error: '', requestFailed: false })
+  async loadScope() {
+    if (this.data.setupLoading) return
+    this.setData({ setupLoading: true, setupError: '' })
+    try {
+      const [{ documents }, settings] = await Promise.all([listDocuments(), getSettings()])
+      const scopes = [allDocuments, ...documents.map(({ id, name }) => ({ id, name }))]
+      this.setData({
+        ...this.updateScope(scopes, this.data.scopeId), ready: true, hasKey: settings.has_api_key,
+      })
+    } catch (error) {
+      this.setData({ ready: false, setupError: error.message })
+    } finally {
+      this.setData({ setupLoading: false })
+    }
+  },
+
+  setChatScope(scopeId) {
+    this.setData({ ...this.updateScope(this.data.scopes, scopeId), composerError: '' })
   },
 
   onScopeChange(event) {
-    const scopeIndex = Number(event.detail.value)
-    const scope = this.data.scopes[scopeIndex]
-    if (!scope) return
-    this.setData({ scopeIndex, scopeId: scope.id, scopeName: scope.name, scopeMissing: false, status: '', error: '', requestFailed: false })
+    const scope = this.data.scopes[Number(event.detail.value)]
+    if (scope) this.setChatScope(scope.id)
+  },
+
+  onQuestionInput(event) {
+    this.setData({ question: event.detail.value, composerError: '' })
+  },
+
+  onKeyboardHeightChange(event) {
+    const height = Math.max(0, Number(event.detail.height) || 0)
+    if (height !== this.data.keyboardHeight) this.setData({ keyboardHeight: height })
+  },
+
+  onComposerBlur() {
+    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 })
   },
 
   openLibrary() {
@@ -65,58 +94,107 @@ Page({
     wx.navigateTo({ url: '/pages/settings/index' })
   },
 
+  openSamples() {
+    wx.navigateTo({ url: '/pages/catalog/index' })
+  },
+
   onAsk() {
-    return this.run('ask')
+    return this.startTurn('ask')
   },
 
   onSearch() {
-    return this.run('search')
+    return this.startTurn('search')
   },
 
-  retry() {
-    return this.run(this.data.action)
+  checkSetup(action) {
+    if (!this.data.ready) return '资料或模型设置还没有读取成功。'
+    if (action === 'ask' && !this.data.hasKey) return '请先在模型设置中保存 API 密钥。'
+    return ''
   },
 
-  async run(action) {
-    if (this.data.loading || !this.data.ready) return
-    this.setData({ requestFailed: false })
+  startTurn(action) {
+    if (this.data.pendingTurnId) return
     const question = this.data.question.trim()
+    let error = this.checkSetup(action)
     if (!question || question.length > 500 || !/[a-z0-9\u3400-\u9fff]/i.test(question.normalize('NFKC'))) {
-      this.setData({ error: '请输入 500 字以内且包含文字或数字的问题。' })
-      return
+      error = '请输入 500 字以内且包含文字或数字的内容。'
+    } else if (this.data.ready && (this.data.scopeMissing || this.data.scopes.length < 2)) {
+      error = '请选择有效的文档，或先导入资料。'
     }
-    if (this.data.scopeMissing || this.data.scopes.length < 2) {
-      this.setData({ error: '请选择一份仍在资料库中的文档，或先导入资料。' })
-      return
-    }
-    if (action === 'ask' && !this.data.hasKey) {
-      this.setData({ error: '请先在模型设置中保存 API 密钥。' })
+    if (error) {
+      this.setData({ composerError: error })
       return
     }
 
-    const scope = this.data.scopeId ? { document_ids: [this.data.scopeId] } : {}
-    this.setData({ loading: true, action, error: '', status: '', citations: [], answerParts: [], submittedQuestion: question })
+    const { scopeId, scopeName } = this.data
+    const turn = {
+      id: ++this.nextTurnId, question, action, scopeId, scopeName, status: 'pending',
+      citations: [], answerParts: [], error: '',
+    }
+    this.scrollToLatest({
+      turns: [...this.data.turns, turn], pendingTurnId: turn.id, question: '',
+      composerError: '', keyboardHeight: 0,
+    })
+    if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard()
+    return this.executeTurn(turn)
+  },
+
+  retryTurn(event) {
+    if (this.data.pendingTurnId) return
+    const turn = this.getTurn(event.currentTarget.dataset.turn)
+    if (!turn || turn.status !== 'error') return
+    const error = this.checkSetup(turn.action)
+    if (error) {
+      this.setData({ composerError: error })
+      return
+    }
+    this.updateTurn(turn.id, { status: 'pending', error: '' }, turn.id)
+    return this.executeTurn(turn)
+  },
+
+  async executeTurn(turn) {
+    const scope = turn.scopeId ? { document_ids: [turn.scopeId] } : {}
+    let result
     try {
-      if (action === 'ask') {
-        const response = await askDocuments({ question, ...scope })
+      if (turn.action === 'ask') {
+        const response = await askDocuments({ question: turn.question, ...scope })
         const citations = numberCitations(response.citations)
-        const canShowAnswer = response.status === 'answered' && citations.length && response.answer.trim()
-        const status = canShowAnswer ? 'answered' : response.status === 'no_evidence' ? 'no_evidence' : 'uncited'
-        this.setData({ status, citations, answerParts: canShowAnswer ? answerParts(response.answer, citations.length) : [] })
+        const parts = answerParts(response.answer || '', citations.length)
+        const grounded = response.status === 'answered' && parts.some(part => part.number)
+        const status = grounded ? 'answered' : response.status === 'no_evidence' ? 'no_evidence' : 'uncited'
+        result = { status, citations, answerParts: grounded ? parts : [] }
       } else {
-        const { results } = await searchDocuments({ query: question, ...scope })
-        this.setData({ status: results.length ? 'found' : 'no_evidence', citations: numberCitations(results) })
+        const { results } = await searchDocuments({ query: turn.question, ...scope })
+        result = { status: results.length ? 'found' : 'no_evidence', citations: numberCitations(results) }
       }
     } catch (error) {
-      this.setData({ error: error.message, requestFailed: true })
-    } finally {
-      this.setData({ loading: false })
+      result = { status: 'error', error: error.message }
     }
+    this.updateTurn(turn.id, result, 0)
+  },
+
+  updateTurn(id, changes, pendingTurnId) {
+    const turns = this.data.turns.map(turn => turn.id === id ? { ...turn, ...changes } : turn)
+    const state = { turns, pendingTurnId }
+    if (turns[turns.length - 1].id === id) this.scrollToLatest(state)
+    else this.setData(state)
+  },
+
+  scrollToLatest(state) {
+    const latestAnchor = `chat-end-${++this.nextAnchor}`
+    this.setData({ ...state, latestAnchor }, () => {
+      if (this.data.latestAnchor === latestAnchor) this.setData({ scrollTarget: latestAnchor })
+    })
+  },
+
+  getTurn(id) {
+    return this.data.turns.find(turn => turn.id === Number(id))
   },
 
   openCitation(event) {
-    const number = Number(event.currentTarget.dataset.number)
-    const citation = this.data.citations[number - 1]
+    const { turn, number } = event.currentTarget.dataset
+    const result = this.getTurn(turn)
+    const citation = result?.citations[Number(number) - 1]
     if (citation) wx.navigateTo({ url: evidencePath(citation.document_id, citation.id, number) })
   },
 })

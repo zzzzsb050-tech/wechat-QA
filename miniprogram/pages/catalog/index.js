@@ -1,4 +1,5 @@
 const { listMaterials } = require('../../utils/api')
+const { openChat } = require('../../utils/chat')
 
 Page({
   data: { materials: [], loading: false, error: '' },
@@ -26,7 +27,7 @@ Page({
   },
 
   openAsk() {
-    wx.navigateTo({ url: '/pages/ask/index' })
+    openChat()
   },
 
   openLibrary() {

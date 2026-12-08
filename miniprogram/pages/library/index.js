@@ -1,5 +1,6 @@
 const { listDocuments, uploadDocument } = require('../../utils/workspace')
 const { displayDocument } = require('../../utils/documents')
+const { openChat } = require('../../utils/chat')
 
 const extensions = ['pdf', 'docx', 'pptx', 'txt', 'md', 'csv']
 const fileLimit = 50 * 1024 * 1024
@@ -105,6 +106,6 @@ Page({
   },
 
   openAsk() {
-    wx.navigateTo({ url: '/pages/ask/index' })
+    openChat()
   },
 })
