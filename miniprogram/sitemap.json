@@ -1,0 +1,4 @@
+{
+  "desc": "课程资料检索小程序索引配置",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

@@ -1,0 +1,35 @@
+.search-entry {
+  width: 100%;
+  margin-bottom: 14rpx;
+  padding-left: 30rpx;
+  border-left: 8rpx solid #79d2cf;
+  background: #14293d;
+  color: #fff;
+  text-align: left;
+}
+.favorites-entry { width: 100%; margin-bottom: 32rpx; }
+.catalog-list { overflow: hidden; }
+.catalog-item { min-height: 119rpx; }
+.catalog-hover { background: #eaf5f3; }
+.format-tab {
+  flex: none;
+  min-width: 66rpx;
+  margin-right: 20rpx;
+  padding: 10rpx 12rpx;
+  border-right: 3rpx solid #83c4be;
+  border-radius: 4rpx;
+  background: #e0f2ef;
+  color: #185957;
+  font-size: 21rpx;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.catalog-copy { flex: 1; min-width: 0; }
+.catalog-title {
+  display: block;
+  color: #14293d;
+  font-size: 29rpx;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}

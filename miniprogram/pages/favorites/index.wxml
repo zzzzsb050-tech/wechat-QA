@@ -1,0 +1,32 @@
+<view class="screen">
+  <view class="intro">
+    <text class="heading">我的收藏</text>
+    <text class="subtle">收藏 {{items.length}} 页，保存在当前设备。</text>
+  </view>
+  <view wx:if="{{error}}" class="state state-error favorite-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="loadFavorites">重新读取收藏</button>
+  </view>
+  <view wx:if="{{!items.length && !error}}" class="state">暂无收藏。打开一页原文后，点「收藏此页」即可保存。</view>
+  <view wx:for="{{items}}" wx:key="key" class="card favorite-item">
+    <view class="favorite-link" bindtap="openSource" data-id="{{item.materialId}}" data-page="{{item.page}}">
+      <view>
+        <text class="favorite-title">{{item.title}}</text>
+        <text class="subtle">第 {{item.page}} 页</text>
+      </view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+    <view wx:if="{{editingKey === item.key}}" class="note-editor">
+      <textarea id="favorites-note" class="note-input" maxlength="160" placeholder="写下这一页要复习的内容" aria-label="收藏备注" value="{{note}}" bindinput="onNoteInput" />
+      <view class="favorite-actions">
+        <button class="primary" id="favorites-save" bindtap="saveNote">保存备注</button>
+        <button class="secondary" bindtap="cancelEdit">取消</button>
+      </view>
+    </view>
+    <text wx:elif="{{item.note}}" class="favorite-note">{{item.note}}</text>
+    <view wx:if="{{editingKey !== item.key}}" class="favorite-actions">
+      <button class="secondary favorites-edit" bindtap="editFavorite" data-key="{{item.key}}">编辑备注</button>
+      <button class="secondary favorites-delete" bindtap="deleteFavorite" data-key="{{item.key}}">删除收藏</button>
+    </view>
+  </view>
+</view>

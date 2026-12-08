@@ -1,0 +1,29 @@
+<view class="screen">
+  <view class="intro">
+    <text class="heading">课程资料库</text>
+    <text class="subtle">查找课件中的概念、要求和原文。</text>
+  </view>
+  <button class="search-entry" id="start-search" bindtap="openSearch">搜索资料</button>
+  <button class="secondary favorites-entry" id="start-favorites" bindtap="openFavorites">我的收藏</button>
+
+  <view class="section-row">
+    <text class="section-title">可检索资料</text>
+    <text wx:if="{{materials.length}}" class="subtle">{{materials.length}} 份</text>
+  </view>
+  <view wx:if="{{loading}}" class="state">正在读取资料…</view>
+  <view wx:elif="{{error}}" class="state state-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="loadMaterials">重新加载</button>
+  </view>
+  <view wx:elif="{{!materials.length}}" class="state">资料库暂无可检索的资料。</view>
+  <view wx:else class="card catalog-list">
+    <view wx:for="{{materials}}" wx:key="id" class="page-row catalog-item" bindtap="openMaterial" data-id="{{item.id}}" hover-class="catalog-hover">
+      <view class="format-tab">{{item.format}}</view>
+      <view class="catalog-copy">
+        <text class="catalog-title">{{item.title}}</text>
+        <text class="subtle">{{item.pageCount}} 页</text>
+      </view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,24 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="state">正在读取资料详情…</view>
+  <view wx:elif="{{error}}" class="state state-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="loadMaterial">重新加载</button>
+  </view>
+  <view wx:elif="{{material}}">
+    <view class="intro">
+      <text class="heading">{{material.title}}</text>
+      <text class="subtle">{{material.format}} · 共 {{material.pageCount}} 页</text>
+    </view>
+    <view class="section-row">
+      <text class="section-title">原文页码</text>
+    </view>
+    <view wx:if="{{!pages.length}}" class="state">这份资料没有可读取的文本页。</view>
+    <view wx:else class="card page-list">
+      <view wx:for="{{pages}}" wx:key="number" class="page-row" bindtap="openPage" data-page="{{item.number}}" hover-class="page-tap">
+        <text>第 {{item.number}} 页</text>
+        <text class="chevron" aria-hidden="true">›</text>
+      </view>
+    </view>
+    <text wx:if="{{material.pageCount > 10}}" class="subtle more-pages">打开原文后可继续翻页。</text>
+  </view>
+</view>

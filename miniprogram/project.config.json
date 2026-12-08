@@ -1,0 +1,12 @@
+{
+  "description": "课程资料检索与原文定位",
+  "projectname": "course-material-finder",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "minified": true
+  }
+}

@@ -1,0 +1,23 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="state">正在读取原文…</view>
+  <view wx:if="{{error}}" class="state state-error source-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="retryPage">重新加载</button>
+  </view>
+  <view wx:if="{{source && !loading}}">
+    <view class="intro">
+      <text class="heading source-title">{{source.title}}</text>
+      <text class="subtle">第 {{source.page}} 页 / 共 {{material.pageCount}} 页</text>
+    </view>
+    <view class="card source-paper" id="source-text">
+      <text wx:if="{{source.text}}" class="source-text" selectable="true">{{source.text}}</text>
+      <text wx:else class="subtle">本页没有可提取的文本。</text>
+    </view>
+    <view class="page-actions">
+      <button class="secondary" disabled="{{loading || source.page <= 1}}" bindtap="changePage" data-delta="-1">上一页</button>
+      <button class="secondary" disabled="{{loading || source.page >= material.pageCount}}" bindtap="changePage" data-delta="1">下一页</button>
+    </view>
+    <button class="primary favorite-action" id="source-favorite" bindtap="toggleFavorite">{{favorited ? '取消收藏' : '收藏此页'}}</button>
+    <view wx:if="{{favoriteError}}" class="state state-error">{{favoriteError}}</view>
+  </view>
+</view>

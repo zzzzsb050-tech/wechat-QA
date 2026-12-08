@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "pages/catalog/index",
+    "pages/material/index",
+    "pages/search/index",
+    "pages/source/index",
+    "pages/favorites/index"
+  ],
+  "window": {
+    "backgroundColor": "#F1F6F8",
+    "navigationBarBackgroundColor": "#F1F6F8",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "课程资料检索"
+  },
+  "sitemapLocation": "sitemap.json"
+}

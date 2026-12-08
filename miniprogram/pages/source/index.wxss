@@ -1,0 +1,15 @@
+.source-title { font-size: 42rpx; }
+.source-error { margin-bottom: 18rpx; }
+.source-paper { border-left: 7rpx solid #6bb8b3; padding: 30rpx 26rpx; }
+.source-text {
+  display: block;
+  color: #1c374b;
+  font-family: "Songti SC", STSong, SimSun, serif;
+  font-size: 31rpx;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.page-actions { display: flex; gap: 16rpx; margin: 20rpx 0; }
+.page-actions button { flex: 1; }
+.favorite-action { width: 100%; }

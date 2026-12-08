@@ -1,0 +1,17 @@
+.favorite-error { margin-bottom: 16rpx; }
+.favorite-item { margin-bottom: 17rpx; padding: 19rpx 23rpx; }
+.favorite-link { display: flex; align-items: center; justify-content: space-between; }
+.favorite-title { display: block; font-size: 30rpx; font-weight: 700; overflow-wrap: anywhere; }
+.favorite-note { display: block; margin-top: 14rpx; color: #415d71; overflow-wrap: anywhere; white-space: pre-wrap; }
+.favorite-actions { display: flex; gap: 12rpx; margin-top: 18rpx; }
+.favorite-actions button { flex: 1; min-width: 0; }
+.note-editor { margin-top: 18rpx; }
+.note-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 140rpx;
+  padding: 13rpx 16rpx;
+  border: 1rpx solid #b7cdd6;
+  border-radius: 12rpx;
+  background: #f5f9fa;
+}
