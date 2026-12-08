@@ -20,6 +20,45 @@ button {
 button::after { border: 0; }
 button[disabled] { opacity: .58; }
 
+.action-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  transition: box-shadow 100ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.action-icon {
+  display: block;
+  flex: none;
+  width: 34rpx;
+  height: 34rpx;
+  pointer-events: none;
+}
+
+.action-button:focus-visible {
+  outline: 2rpx solid #33776a;
+  outline-offset: 3rpx;
+}
+
+.action-button:not([disabled]):active,
+.action-button.action-pressed:not([disabled]) {
+  box-shadow: inset 0 2rpx 3rpx rgba(19, 47, 45, .16), inset 0 0 0 160rpx rgba(19, 47, 45, .12);
+}
+
+/* Move the icon, keeping the button's touch target in place. */
+.action-button:not([disabled]):active .action-icon,
+.action-button.action-pressed:not([disabled]) .action-icon {
+  transform: translateY(2rpx);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-button { transition: none; }
+  .action-button:not([disabled]):active .action-icon,
+  .action-button.action-pressed:not([disabled]) .action-icon { transform: none; }
+}
+
 .screen {
   box-sizing: border-box;
   padding: 38rpx 32rpx 44rpx;

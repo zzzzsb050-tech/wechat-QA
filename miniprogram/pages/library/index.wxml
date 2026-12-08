@@ -5,7 +5,10 @@
   </view>
   <view class="card import-card">
     <text class="subtle import-help">文件会上传到当前资料服务。支持 PDF（含文本层）、DOCX、PPTX、TXT、MD、CSV，单份最多 50 MB。</text>
-    <button class="primary" id="library-upload" bindtap="chooseFiles" loading="{{uploading}}" disabled="{{choosing || uploading}}">{{uploading ? '正在导入资料' : '选择并上传资料'}}</button>
+    <button class="action-button primary" id="library-upload" bindtap="chooseFiles" loading="{{uploading}}" disabled="{{choosing || uploading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image wx:if="{{!uploading}}" class="action-icon" src="/assets/actions/upload-light.png" mode="aspectFit" aria-hidden="true" />
+      <text>{{uploading ? '正在导入资料' : '选择并上传资料'}}</text>
+    </button>
     <view wx:if="{{uploadError}}" class="state state-error">{{uploadError}}</view>
     <view wx:if="{{uploads.length}}" id="upload-progress" class="upload-list">
       <view wx:for="{{uploads}}" wx:key="key" class="upload-item">
@@ -22,7 +25,10 @@
   </view>
   <view wx:if="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="secondary" bindtap="loadDocuments">重新读取资料</button>
+    <button class="action-button secondary" bindtap="loadDocuments" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
+      <text>重新读取资料</text>
+    </button>
   </view>
   <view wx:elif="{{loading && !documents.length}}" class="state">正在读取资料…</view>
   <view wx:elif="{{!documents.length}}" class="state">导入第一份资料后，就可以检索原文和提问。</view>
@@ -36,5 +42,8 @@
       <text class="chevron" aria-hidden="true">›</text>
     </view>
   </view>
-  <button wx:if="{{documents.length}}" class="secondary library-ask" bindtap="openAsk">向资料提问</button>
+  <button wx:if="{{documents.length}}" class="action-button secondary library-ask" bindtap="openAsk" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+    <image class="action-icon" src="/assets/actions/message.png" mode="aspectFit" aria-hidden="true" />
+    <text>向资料提问</text>
+  </button>
 </view>

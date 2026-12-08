@@ -26,7 +26,7 @@ page {
 
 .chat-tool,
 .chat-text-button {
-  min-height: 56rpx;
+  min-height: 66rpx;
   padding: 9rpx 18rpx;
   border-radius: 9rpx;
   background: transparent;
@@ -36,7 +36,6 @@ page {
   white-space: nowrap;
 }
 
-.chat-tool.button-hover, .chat-text-button.button-hover { background: #e7ece7; }
 .chat-text-button { color: #196359; }
 
 .chat-history-tools {
@@ -88,10 +87,11 @@ page {
   font-size: 24rpx;
   overflow-wrap: anywhere;
 }
-.chat-notice { display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
+.chat-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8rpx; }
+.chat-notice-actions { display: flex; flex-wrap: wrap; gap: 8rpx; }
 .chat-notice .chat-text-button { flex: none; padding-inline: 10rpx; }
 .chat-warning { border-color: #e7d8c5; background: #faf3e9; color: #754b2a; }
-.chat-reply-note .chat-text-button { display: block; margin-top: 6rpx; padding-left: 0; }
+.chat-reply-note .chat-text-button { width: fit-content; margin-top: 6rpx; padding-inline: 10rpx; }
 .chat-pending { display: inline-flex; align-items: center; gap: 9rpx; }
 .chat-pending::before { width: 8rpx; height: 8rpx; border-radius: 50%; background: #548676; content: ""; }
 
@@ -182,9 +182,10 @@ page {
 }
 .scope-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .scope-arrow { flex: none; }
+.scope-picker:active .scope-button { background: #e7eee6; }
 .composer-search, .composer-send {
   flex: none;
-  min-height: 58rpx;
+  min-height: 66rpx;
   padding: 10rpx 16rpx;
   border-radius: 9rpx;
   font-size: 24rpx;

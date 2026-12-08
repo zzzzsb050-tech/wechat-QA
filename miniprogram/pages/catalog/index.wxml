@@ -1,12 +1,21 @@
 <view class="screen sample-screen">
   <view class="sample-actions">
-    <button class="secondary sample-search" id="start-search" bindtap="openSearch">搜索样例</button>
-    <button class="secondary" id="start-favorites" bindtap="openFavorites">我的收藏</button>
+    <button class="action-button secondary sample-search" id="start-search" bindtap="openSearch" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
+      <text>搜索样例</text>
+    </button>
+    <button class="action-button secondary" id="start-favorites" bindtap="openFavorites" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/bookmark.png" mode="aspectFit" aria-hidden="true" />
+      <text>我的收藏</text>
+    </button>
   </view>
   <view wx:if="{{loading}}" class="state">正在读取样例资料…</view>
   <view wx:elif="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="secondary" bindtap="loadMaterials">重新加载</button>
+    <button class="action-button secondary" bindtap="loadMaterials" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
+      <text>重新加载</text>
+    </button>
   </view>
   <view wx:elif="{{!materials.length}}" class="state">暂无样例资料。</view>
   <view wx:else class="card catalog-list">

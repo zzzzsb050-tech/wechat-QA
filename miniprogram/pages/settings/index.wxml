@@ -6,7 +6,10 @@
   <view wx:if="{{loading}}" class="state">正在读取模型设置…</view>
   <view wx:if="{{error}}" class="state state-error setting-notice" id="settings-error">
     <text>{{error}}</text>
-    <button wx:if="{{!providers.length}}" class="secondary" bindtap="loadSettings">重新读取设置</button>
+    <button wx:if="{{!providers.length}}" class="action-button secondary" bindtap="loadSettings" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
+      <text>重新读取设置</text>
+    </button>
   </view>
   <view wx:if="{{providers.length && !loading}}" class="card settings-panel">
     <text class="field-label">服务商</text>
@@ -35,10 +38,19 @@
     </view>
 
     <view class="settings-actions">
-      <button class="primary" id="settings-save" bindtap="onSave" loading="{{saving}}" disabled="{{saving || testing}}">保存设置</button>
-      <button class="secondary" id="settings-test" bindtap="onTest" loading="{{testing}}" disabled="{{saving || testing || dirty || !hasKey}}">测试连接</button>
+      <button class="action-button primary" id="settings-save" bindtap="onSave" loading="{{saving}}" disabled="{{saving || testing}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+        <image wx:if="{{!saving}}" class="action-icon" src="/assets/actions/save-light.png" mode="aspectFit" aria-hidden="true" />
+        <text>保存设置</text>
+      </button>
+      <button class="action-button secondary" id="settings-test" bindtap="onTest" loading="{{testing}}" disabled="{{saving || testing || dirty || !hasKey}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+        <image wx:if="{{!testing}}" class="action-icon" src="/assets/actions/link.png" mode="aspectFit" aria-hidden="true" />
+        <text>测试连接</text>
+      </button>
     </view>
-    <button wx:if="{{hasKey && !dirty}}" class="secondary clear-key" bindtap="confirmClearKey" disabled="{{saving || testing}}">移除已保存密钥</button>
+    <button wx:if="{{hasKey && !dirty}}" class="action-button secondary clear-key" bindtap="confirmClearKey" disabled="{{saving || testing}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/key-off.png" mode="aspectFit" aria-hidden="true" />
+      <text>移除已保存密钥</text>
+    </button>
     <view wx:if="{{status}}" class="state settings-status" id="settings-status">{{status}}</view>
   </view>
 </view>

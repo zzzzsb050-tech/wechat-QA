@@ -5,7 +5,10 @@
   </view>
   <view wx:if="{{error}}" class="state state-error favorite-error">
     <text>{{error}}</text>
-    <button class="secondary" bindtap="loadFavorites">重新读取收藏</button>
+    <button class="action-button secondary" bindtap="loadFavorites" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
+      <text>重新读取收藏</text>
+    </button>
   </view>
   <view wx:if="{{!items.length && !error}}" class="state">暂无收藏。打开一页原文后，点「收藏此页」即可保存。</view>
   <view wx:for="{{items}}" wx:key="key" class="card favorite-item">
@@ -19,14 +22,26 @@
     <view wx:if="{{editingKey === item.key}}" class="note-editor">
       <textarea id="favorites-note" class="note-input" maxlength="160" placeholder="写下这一页要复习的内容" aria-label="收藏备注" value="{{note}}" bindinput="onNoteInput" />
       <view class="favorite-actions">
-        <button class="primary" id="favorites-save" bindtap="saveNote">保存备注</button>
-        <button class="secondary" bindtap="cancelEdit">取消</button>
+        <button class="action-button primary" id="favorites-save" bindtap="saveNote" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+          <image class="action-icon" src="/assets/actions/save-light.png" mode="aspectFit" aria-hidden="true" />
+          <text>保存备注</text>
+        </button>
+        <button class="action-button secondary" bindtap="cancelEdit" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+          <image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" />
+          <text>取消</text>
+        </button>
       </view>
     </view>
     <text wx:elif="{{item.note}}" class="favorite-note">{{item.note}}</text>
     <view wx:if="{{editingKey !== item.key}}" class="favorite-actions">
-      <button class="secondary favorites-edit" bindtap="editFavorite" data-key="{{item.key}}">编辑备注</button>
-      <button class="secondary favorites-delete" bindtap="deleteFavorite" data-key="{{item.key}}">删除收藏</button>
+      <button class="action-button secondary favorites-edit" bindtap="editFavorite" data-key="{{item.key}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+        <image class="action-icon" src="/assets/actions/edit.png" mode="aspectFit" aria-hidden="true" />
+        <text>编辑备注</text>
+      </button>
+      <button class="action-button secondary favorites-delete" bindtap="deleteFavorite" data-key="{{item.key}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+        <image class="action-icon" src="/assets/actions/trash.png" mode="aspectFit" aria-hidden="true" />
+        <text>删除收藏</text>
+      </button>
     </view>
   </view>
 </view>

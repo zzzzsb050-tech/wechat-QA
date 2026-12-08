@@ -2,7 +2,10 @@
   <view wx:if="{{loading}}" class="state">正在读取资料详情…</view>
   <view wx:elif="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="secondary" bindtap="loadMaterial">重新加载</button>
+    <button class="action-button secondary" bindtap="loadMaterial" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
+      <text>重新加载</text>
+    </button>
   </view>
   <view wx:elif="{{material}}">
     <view class="intro">

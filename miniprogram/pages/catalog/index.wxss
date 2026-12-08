@@ -12,9 +12,9 @@
 }
 .sample-actions .sample-search {
   flex: 1;
+  justify-content: flex-start;
   border-color: #c5dcdc;
   background: #e8f3f3;
-  text-align: left;
 }
 .catalog-list { overflow: hidden; }
 .catalog-item { min-height: 119rpx; }

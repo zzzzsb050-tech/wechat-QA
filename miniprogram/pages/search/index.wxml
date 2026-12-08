@@ -5,7 +5,10 @@
   </view>
   <view class="card query-card">
     <input id="search-query" class="query" placeholder="输入课程关键词" aria-label="检索内容" value="{{query}}" maxlength="120" confirm-type="search" bindinput="onQueryInput" bindconfirm="onSearch" disabled="{{loading}}" />
-    <button id="search-submit" class="primary query-submit" bindtap="onSearch" loading="{{loading}}" disabled="{{loading}}">{{loading ? '正在检索' : '检索'}}</button>
+    <button id="search-submit" class="action-button primary query-submit" bindtap="onSearch" loading="{{loading}}" disabled="{{loading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image wx:if="{{!loading}}" class="action-icon" src="/assets/actions/search-light.png" mode="aspectFit" aria-hidden="true" />
+      <text>{{loading ? '正在检索' : '检索'}}</text>
+    </button>
   </view>
 
   <view wx:if="{{error}}" class="state state-error">{{error}}</view>

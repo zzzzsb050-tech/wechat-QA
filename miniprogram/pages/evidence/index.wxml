@@ -2,7 +2,10 @@
   <view wx:if="{{loading}}" class="state">正在定位原文…</view>
   <view wx:elif="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="secondary" bindtap="loadEvidence">重新打开出处</button>
+    <button class="action-button secondary" bindtap="loadEvidence" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
+      <text>重新打开出处</text>
+    </button>
   </view>
   <view wx:elif="{{evidence}}">
     <view class="intro evidence-intro">
@@ -13,6 +16,9 @@
     <view class="card text-card evidence-paper">
       <text class="text-original" id="evidence-text" selectable="true">{{evidence.text}}</text>
     </view>
-    <button class="secondary evidence-details" bindtap="openDocument">查看资料索引</button>
+    <button class="action-button secondary evidence-details" bindtap="openDocument" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <image class="action-icon" src="/assets/actions/document.png" mode="aspectFit" aria-hidden="true" />
+      <text>查看资料索引</text>
+    </button>
   </view>
 </view>
