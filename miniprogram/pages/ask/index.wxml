@@ -1,0 +1,72 @@
+<view class="screen">
+  <view class="intro">
+    <text class="heading">问自己的资料</text>
+    <text class="subtle">回答附上编号，点一下即可核对原文。</text>
+  </view>
+  <view wx:if="{{setupError}}" class="state state-error setup-state">
+    <text>{{setupError}}</text>
+    <button class="secondary" bindtap="loadScope">重新读取资料与设置</button>
+  </view>
+  <view wx:elif="{{!ready}}" class="state setup-state">正在读取资料与模型设置…</view>
+  <view wx:elif="{{scopes.length < 2}}" class="state setup-state">
+    <text>暂无自己的资料。先导入一份课程文档。</text>
+    <button class="secondary" bindtap="openLibrary">打开我的资料</button>
+  </view>
+  <view wx:elif="{{!hasKey}}" class="state setup-state">
+    <text>保存模型密钥后即可提问。搜原文可直接使用。</text>
+    <button class="secondary" bindtap="openSettings">打开模型设置</button>
+  </view>
+
+  <view class="card ask-panel">
+    <text class="field-label">资料范围</text>
+    <picker id="ask-scope" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{loading || !ready}}" bindchange="onScopeChange">
+      <view class="field scope-picker">
+        <text>{{scopeName}}</text>
+        <text class="chevron" aria-hidden="true">›</text>
+      </view>
+    </picker>
+    <text class="field-label question-label">问题</text>
+    <textarea class="field question-field" id="ask-question" aria-label="问题" maxlength="500" value="{{question}}" bindinput="onQuestionInput" disabled="{{loading}}" placeholder="例如：为什么真机连不上本地接口？" />
+    <text class="subtle question-privacy">点「提问」时，问题和相关原文片段会发送到你配置的模型服务。</text>
+    <view class="ask-actions">
+      <button class="primary" id="ask-submit" bindtap="onAsk" loading="{{loading && action === 'ask'}}" disabled="{{loading || !ready}}">提问</button>
+      <button class="secondary" id="ask-search" bindtap="onSearch" loading="{{loading && action === 'search'}}" disabled="{{loading || !ready}}">搜原文</button>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">{{action === 'ask' ? '正在查找出处并生成回答…' : '正在检索资料…'}}</view>
+  <view wx:if="{{error}}" class="state state-error" id="ask-error">
+    <text>{{error}}</text>
+    <button wx:if="{{requestFailed}}" class="secondary" bindtap="retry">重新提交</button>
+  </view>
+  <view wx:if="{{status}}" class="answer-result">
+    <view class="section-row result-heading">
+      <text class="section-title">{{status === 'answered' ? '回答' : '检索结果'}}</text>
+      <text wx:if="{{status === 'answered'}}" class="subtle">AI 生成</text>
+    </view>
+    <text class="subtle submitted-question">{{submittedQuestion}}</text>
+    <view wx:if="{{status === 'answered'}}" class="card answer-card" id="ask-answer">
+      <block wx:for="{{answerParts}}" wx:key="key">
+        <text wx:if="{{item.number}}" class="answer-citation" aria-label="打开出处 {{item.number}}" bindtap="openCitation" data-number="{{item.number}}">{{item.value}}</text>
+        <text wx:else>{{item.value}}</text>
+      </block>
+    </view>
+    <view wx:elif="{{status === 'no_evidence'}}" class="state">没有找到支持这个问题的原文。试着更换关键词或扩大资料范围。</view>
+    <view wx:elif="{{status === 'uncited'}}" class="state">这次没有得到可核对的回答。点击「搜原文」查看匹配片段。</view>
+
+    <view wx:if="{{citations.length}}" class="citation-list">
+      <text class="section-title citation-heading">出处</text>
+      <view wx:for="{{citations}}" wx:key="id" class="card citation-card" bindtap="openCitation" data-number="{{item.number}}" hover-class="citation-hover">
+        <view class="citation-top">
+          <text class="citation-tab">[{{item.number}}]</text>
+          <view class="citation-meta">
+            <text class="citation-name">{{item.document_name}}</text>
+            <text class="subtle">{{item.locator}}</text>
+          </view>
+          <text class="chevron" aria-hidden="true">›</text>
+        </view>
+        <text class="citation-sample">{{item.text}}</text>
+      </view>
+    </view>
+  </view>
+</view>

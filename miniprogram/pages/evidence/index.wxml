@@ -1,0 +1,18 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="state">正在定位原文…</view>
+  <view wx:elif="{{error}}" class="state state-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="loadEvidence">重新打开出处</button>
+  </view>
+  <view wx:elif="{{evidence}}">
+    <view class="intro evidence-intro">
+      <text wx:if="{{number}}" class="citation-number">[{{number}}]</text>
+      <text class="heading evidence-title">{{evidence.document_name}}</text>
+      <text class="subtle">{{evidence.locator}}</text>
+    </view>
+    <view class="card text-card evidence-paper">
+      <text class="text-original" id="evidence-text" selectable="true">{{evidence.text}}</text>
+    </view>
+    <button class="secondary evidence-details" bindtap="openDocument">查看资料索引</button>
+  </view>
+</view>

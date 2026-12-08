@@ -25,6 +25,18 @@ Page({
     wx.navigateTo({ url: '/pages/search/index' })
   },
 
+  openAsk() {
+    wx.navigateTo({ url: '/pages/ask/index' })
+  },
+
+  openLibrary() {
+    wx.navigateTo({ url: '/pages/library/index' })
+  },
+
+  openSettings() {
+    wx.navigateTo({ url: '/pages/settings/index' })
+  },
+
   openFavorites() {
     wx.navigateTo({ url: '/pages/favorites/index' })
   },

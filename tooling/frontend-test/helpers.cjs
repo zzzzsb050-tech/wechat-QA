@@ -29,7 +29,10 @@ function page(name) {
   return {
     ...definition,
     data: structuredClone(definition.data),
-    setData(changes) { Object.assign(this.data, changes) },
+    setData(changes, callback) {
+      Object.assign(this.data, changes)
+      if (callback) callback.call(this)
+    },
   }
 }
 

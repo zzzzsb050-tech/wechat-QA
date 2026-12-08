@@ -1,0 +1,44 @@
+<view class="screen">
+  <view class="intro">
+    <text class="heading">模型设置</text>
+    <text class="subtle">选择服务商并使用自己的 API 密钥。</text>
+  </view>
+  <view wx:if="{{loading}}" class="state">正在读取模型设置…</view>
+  <view wx:if="{{error}}" class="state state-error setting-notice" id="settings-error">
+    <text>{{error}}</text>
+    <button wx:if="{{!providers.length}}" class="secondary" bindtap="loadSettings">重新读取设置</button>
+  </view>
+  <view wx:if="{{providers.length && !loading}}" class="card settings-panel">
+    <text class="field-label">服务商</text>
+    <picker id="settings-provider" mode="selector" range="{{providers}}" range-key="label" value="{{providerIndex}}" disabled="{{saving || testing}}" bindchange="onProviderChange">
+      <view class="field provider-picker">
+        <text>{{providerLabel}}</text>
+        <text class="chevron" aria-hidden="true">›</text>
+      </view>
+    </picker>
+    <view wx:if="{{providerId === 'custom'}}" class="settings-field">
+      <text class="field-label">API 端点</text>
+      <input class="field" id="settings-endpoint" placeholder="https://api.example.com/v1" aria-label="API 端点" value="{{baseUrl}}" bindinput="onEndpointInput" disabled="{{saving || testing}}" />
+      <text class="subtle settings-help">仅支持资料服务允许的 HTTPS 地址。</text>
+    </view>
+    <text wx:elif="{{baseUrl}}" class="subtle settings-help">{{baseUrl}}</text>
+
+    <view class="settings-field">
+      <text class="field-label">模型名称</text>
+      <input class="field" id="settings-model" placeholder="填写服务商提供的模型名称" aria-label="模型名称" value="{{model}}" bindinput="onModelInput" disabled="{{saving || testing}}" />
+    </view>
+
+    <view class="settings-field">
+      <text class="field-label">API 密钥</text>
+      <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" aria-label="API 密钥" placeholder="{{hasKey ? '已配置，留空沿用' : '输入 API 密钥'}}" bindinput="onKeyInput" />
+      <text class="subtle settings-help">密钥由后端保存，不会在页面回显。</text>
+    </view>
+
+    <view class="settings-actions">
+      <button class="primary" id="settings-save" bindtap="onSave" loading="{{saving}}" disabled="{{saving || testing}}">保存设置</button>
+      <button class="secondary" id="settings-test" bindtap="onTest" loading="{{testing}}" disabled="{{saving || testing || dirty || !hasKey}}">测试连接</button>
+    </view>
+    <button wx:if="{{hasKey && !dirty}}" class="secondary clear-key" bindtap="confirmClearKey" disabled="{{saving || testing}}">移除已保存密钥</button>
+    <view wx:if="{{status}}" class="state settings-status" id="settings-status">{{status}}</view>
+  </view>
+</view>

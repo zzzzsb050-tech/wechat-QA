@@ -1,0 +1,10 @@
+.setting-notice { margin: 0 0 15rpx; }
+.settings-panel { padding: 22rpx; }
+.provider-picker { display: flex; align-items: center; justify-content: space-between; }
+.provider-picker .chevron { font-size: 32rpx; line-height: 1; }
+.settings-field { margin-top: 17rpx; }
+.settings-help { display: block; margin-top: 7rpx; overflow-wrap: anywhere; }
+.settings-actions { display: flex; gap: 13rpx; margin-top: 20rpx; }
+.settings-actions button { flex: 1; }
+.clear-key { width: 100%; margin-top: 13rpx; color: #8d3c2f; }
+.settings-status { border-color: #a5d2cc; background: #eaf5f3; color: #185957; }

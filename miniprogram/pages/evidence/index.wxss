@@ -1,0 +1,4 @@
+.evidence-title { font-size: 39rpx; }
+.citation-number { display: inline-block; margin-bottom: 8rpx; color: #0b6270; font-size: 28rpx; font-weight: 700; }
+.evidence-paper { border-left: 7rpx solid #6bb8b3; }
+.evidence-details { width: 100%; margin-top: 19rpx; }

@@ -4,7 +4,12 @@
     "pages/material/index",
     "pages/search/index",
     "pages/source/index",
-    "pages/favorites/index"
+    "pages/favorites/index",
+    "pages/library/index",
+    "pages/document/index",
+    "pages/ask/index",
+    "pages/evidence/index",
+    "pages/settings/index"
   ],
   "window": {
     "backgroundColor": "#F1F6F8",

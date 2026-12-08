@@ -1,0 +1,21 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="state">正在读取资料…</view>
+  <view wx:if="{{error}}" class="state state-error document-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="loadDocument">重新读取</button>
+  </view>
+  <view wx:if="{{record}}">
+    <view class="intro">
+      <text class="heading document-title">{{record.name}}</text>
+      <text class="subtle">{{record.kind}} · {{record.size}} · 共 {{record.chunk_count}} 段可检索原文</text>
+    </view>
+    <button class="primary document-ask" id="document-ask" bindtap="askDocument">就这份资料提问</button>
+    <view class="section-row excerpt-heading"><text class="section-title">原文索引</text></view>
+    <view wx:if="{{!chunks.length}}" class="state">这份资料没有可读取的正文。</view>
+    <view wx:for="{{chunks}}" wx:key="id" class="card excerpt-entry" bindtap="openExcerpt" data-id="{{item.id}}" hover-class="excerpt-hover">
+      <text class="excerpt-locator">{{item.locator}}</text>
+      <text class="excerpt-preview">{{item.preview}}</text>
+    </view>
+    <button class="secondary document-delete" bindtap="confirmDelete" loading="{{deleting}}" disabled="{{deleting}}">删除资料</button>
+  </view>
+</view>

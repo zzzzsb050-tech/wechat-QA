@@ -81,3 +81,28 @@ button[disabled] { opacity: .58; }
 }
 .state-error { border-color: #e7ceb2; background-color: #fff9ef; color: #77471e; }
 .state button { margin-top: 14rpx; }
+
+.field-label { display: block; margin-bottom: 8rpx; font-weight: 650; }
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 82rpx;
+  padding: 15rpx 18rpx;
+  border: 1rpx solid #b7cdd6;
+  border-radius: 12rpx;
+  background: #f6fafb;
+  color: #14293d;
+  font-size: 28rpx;
+}
+.field::placeholder { color: #546e7d; }
+.quiet-link { padding: 0; color: #0b6270; font-size: 24rpx; }
+.text-card { padding: 28rpx 24rpx; }
+.text-original {
+  display: block;
+  color: #273d4d;
+  font-family: "Songti SC", STSong, SimSun, serif;
+  font-size: 30rpx;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

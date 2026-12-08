@@ -1,14 +1,21 @@
 <view class="screen">
   <view class="intro">
-    <text class="heading">课程资料库</text>
-    <text class="subtle">查找课件中的概念、要求和原文。</text>
+    <text class="heading">课件索引</text>
+    <text class="subtle">向自己的资料提问，循出处读回原文。</text>
   </view>
-  <button class="search-entry" id="start-search" bindtap="openSearch">搜索资料</button>
-  <button class="secondary favorites-entry" id="start-favorites" bindtap="openFavorites">我的收藏</button>
+  <button class="search-entry" id="home-ask" bindtap="openAsk">向资料提问</button>
+  <view class="home-actions">
+    <button class="secondary" id="home-library" bindtap="openLibrary">我的资料</button>
+    <button class="secondary" id="home-settings" bindtap="openSettings">模型设置</button>
+  </view>
 
   <view class="section-row">
-    <text class="section-title">可检索资料</text>
+    <text class="section-title">样例资料</text>
     <text wx:if="{{materials.length}}" class="subtle">{{materials.length}} 份</text>
+  </view>
+  <view class="sample-actions">
+    <button class="secondary" id="start-search" bindtap="openSearch">搜索样例</button>
+    <button class="secondary" id="start-favorites" bindtap="openFavorites">我的收藏</button>
   </view>
   <view wx:if="{{loading}}" class="state">正在读取资料…</view>
   <view wx:elif="{{error}}" class="state state-error">

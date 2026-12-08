@@ -4,7 +4,7 @@ function httpError(statusCode) {
   return '服务暂时不可用，请稍后重试。'
 }
 
-function request(path, { method = 'GET', data, timeout = 12000 } = {}) {
+function request(path, { method = 'GET', data, timeout = 12000, headers = {}, describeError = httpError } = {}) {
   const { apiBase } = getApp().globalData
   return new Promise((resolve, reject) => {
     wx.request({
@@ -12,12 +12,12 @@ function request(path, { method = 'GET', data, timeout = 12000 } = {}) {
       method,
       data,
       timeout,
-      header: { 'content-type': 'application/json' },
+      header: { 'content-type': 'application/json', ...headers },
       success(response) {
         if (response.statusCode >= 200 && response.statusCode < 300) {
           resolve(response.data)
         } else {
-          reject(new Error(httpError(response.statusCode)))
+          reject(new Error(describeError(response.statusCode)))
         }
       },
       fail() {
@@ -48,4 +48,4 @@ function searchMaterials(query, expand) {
   })
 }
 
-module.exports = { listMaterials, getMaterial, getSource, searchMaterials }
+module.exports = { listMaterials, getMaterial, getSource, searchMaterials, request }

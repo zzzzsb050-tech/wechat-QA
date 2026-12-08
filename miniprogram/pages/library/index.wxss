@@ -1,0 +1,15 @@
+.import-card { padding: 22rpx; }
+.import-help { display: block; margin-bottom: 18rpx; }
+.upload-list { margin-top: 18rpx; }
+.upload-item { padding: 12rpx 0; border-top: 1rpx solid #d3e1e6; }
+.file-name { display: block; font-size: 28rpx; font-weight: 650; overflow-wrap: anywhere; }
+.upload-status { display: block; color: #0b6270; font-size: 23rpx; }
+.upload-failed { color: #77471e; }
+.upload-item progress { margin-top: 7rpx; }
+.documents-heading { margin-top: 33rpx; }
+.documents-list { overflow: hidden; }
+.library-document { min-height: 105rpx; }
+.library-hover { background: #eaf5f3; }
+.type-label { flex: none; margin-right: 15rpx; color: #0b6270; font-size: 22rpx; font-weight: 700; }
+.document-copy { flex: 1; min-width: 0; }
+.library-ask { width: 100%; margin-top: 17rpx; }

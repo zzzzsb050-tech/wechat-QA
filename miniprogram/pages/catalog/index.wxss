@@ -7,7 +7,10 @@
   color: #fff;
   text-align: left;
 }
-.favorites-entry { width: 100%; margin-bottom: 32rpx; }
+.home-actions, .sample-actions { display: flex; gap: 14rpx; }
+.home-actions { margin-bottom: 38rpx; }
+.sample-actions { margin-bottom: 14rpx; }
+.home-actions button, .sample-actions button { flex: 1; }
 .catalog-list { overflow: hidden; }
 .catalog-item { min-height: 119rpx; }
 .catalog-hover { background: #eaf5f3; }

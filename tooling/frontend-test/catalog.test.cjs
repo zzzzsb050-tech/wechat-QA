@@ -6,9 +6,9 @@ const { mini, setupWx, page, tap, success } = require('./helpers.cjs')
 
 const material = { id: 'example-guide', title: '接口调试指南', format: 'pdf', pageCount: 3 }
 
-test('入口清单注册五个页面，每个页面的源码和配置齐全', () => {
+test('入口注册公开检索和个人资料空间页面，每页源码与配置齐全', () => {
   const app = JSON.parse(readFileSync(path.join(mini, 'app.json'), 'utf8'))
-  assert.deepEqual(app.pages, ['catalog', 'material', 'search', 'source', 'favorites']
+  assert.deepEqual(app.pages, ['catalog', 'material', 'search', 'source', 'favorites', 'library', 'document', 'ask', 'evidence', 'settings']
     .map(name => `pages/${name}/index`))
   for (const route of app.pages) {
     for (const ext of ['js', 'json', 'wxml', 'wxss']) assert(existsSync(path.join(mini, `${route}.${ext}`)))
@@ -24,8 +24,12 @@ test('资料库按接口返回显示资料，并导航至详情、搜索和收�
   catalog.openMaterial(tap({ id: material.id }))
   catalog.openSearch()
   catalog.openFavorites()
+  catalog.openLibrary()
+  catalog.openAsk()
+  catalog.openSettings()
   assert.deepEqual(wx.routes, [
     '/pages/material/index?id=example-guide', '/pages/search/index', '/pages/favorites/index',
+    '/pages/library/index', '/pages/ask/index', '/pages/settings/index',
   ])
 })
 

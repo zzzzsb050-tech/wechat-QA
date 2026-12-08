@@ -1,0 +1,40 @@
+<view class="screen">
+  <view class="intro">
+    <text class="heading">我的资料</text>
+    <text class="subtle">从微信文件中选择你要查阅的课程资料。</text>
+  </view>
+  <view class="card import-card">
+    <text class="subtle import-help">文件会上传到当前资料服务。支持 PDF（含文本层）、DOCX、PPTX、TXT、MD、CSV，单份最多 50 MB。</text>
+    <button class="primary" id="library-upload" bindtap="chooseFiles" loading="{{uploading}}" disabled="{{choosing || uploading}}">{{uploading ? '正在导入资料' : '选择并上传资料'}}</button>
+    <view wx:if="{{uploadError}}" class="state state-error">{{uploadError}}</view>
+    <view wx:if="{{uploads.length}}" id="upload-progress" class="upload-list">
+      <view wx:for="{{uploads}}" wx:key="key" class="upload-item">
+        <text class="file-name">{{item.name}}</text>
+        <text class="upload-status {{item.failed ? 'upload-failed' : ''}}">{{item.status}}</text>
+        <progress wx:if="{{!item.failed && !item.success}}" percent="{{item.percent}}" activeColor="#0b6270" backgroundColor="#dfebef" stroke-width="3" show-info />
+      </view>
+    </view>
+  </view>
+
+  <view class="section-row documents-heading">
+    <text class="section-title">已导入</text>
+    <text class="subtle">{{documents.length}} 份</text>
+  </view>
+  <view wx:if="{{error}}" class="state state-error">
+    <text>{{error}}</text>
+    <button class="secondary" bindtap="loadDocuments">重新读取资料</button>
+  </view>
+  <view wx:elif="{{loading && !documents.length}}" class="state">正在读取资料…</view>
+  <view wx:elif="{{!documents.length}}" class="state">导入第一份资料后，就可以检索原文和提问。</view>
+  <view wx:else class="card documents-list">
+    <view wx:for="{{documents}}" wx:key="id" class="page-row library-document" data-id="{{item.id}}" bindtap="openDocument" hover-class="library-hover">
+      <view class="type-label">{{item.kind}}</view>
+      <view class="document-copy">
+        <text class="file-name">{{item.name}}</text>
+        <text class="subtle">{{item.chunk_count}} 段 · {{item.size}}</text>
+      </view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+  </view>
+  <button wx:if="{{documents.length}}" class="secondary library-ask" bindtap="openAsk">向资料提问</button>
+</view>

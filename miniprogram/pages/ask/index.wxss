@@ -1,0 +1,41 @@
+.setup-state { margin: 0 0 17rpx; }
+.ask-panel { padding: 22rpx; }
+.scope-picker { display: flex; align-items: center; justify-content: space-between; }
+.scope-picker text:first-child { min-width: 0; overflow-wrap: anywhere; }
+.scope-picker .chevron { font-size: 32rpx; line-height: 1; }
+.question-label { margin-top: 17rpx; }
+.question-field { height: 146rpx; }
+.question-privacy { display: block; margin-top: 10rpx; }
+.ask-actions { display: flex; gap: 13rpx; margin-top: 19rpx; }
+.ask-actions button { flex: 1; }
+.answer-result { margin-top: 31rpx; }
+.result-heading { margin-bottom: 8rpx; }
+.submitted-question { display: block; margin-bottom: 12rpx; overflow-wrap: anywhere; }
+.answer-card {
+  padding: 22rpx 24rpx;
+  border-left: 7rpx solid #6bb8b3;
+  color: #243c4e;
+  font-size: 30rpx;
+  line-height: 1.82;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.answer-citation { color: #0b6270; font-weight: 700; text-decoration: underline; }
+.citation-list { margin-top: 24rpx; }
+.citation-heading { display: block; margin-bottom: 10rpx; }
+.citation-card { margin-bottom: 12rpx; padding: 16rpx 19rpx; }
+.citation-hover { background: #eaf5f3; }
+.citation-top { display: flex; align-items: flex-start; gap: 13rpx; }
+.citation-tab { flex: none; padding: 1rpx 10rpx; border-radius: 4rpx; background: #e0f2ef; color: #185957; font-weight: 700; }
+.citation-meta { flex: 1; min-width: 0; }
+.citation-name { display: block; font-size: 27rpx; font-weight: 700; overflow-wrap: anywhere; }
+.citation-sample {
+  display: -webkit-box;
+  margin-top: 8rpx;
+  overflow: hidden;
+  color: #415d71;
+  font-size: 24rpx;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}

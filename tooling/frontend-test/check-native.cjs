@@ -1,5 +1,5 @@
 const { spawnSync } = require('node:child_process')
-const { readFileSync } = require('node:fs')
+const { readdirSync, readFileSync } = require('node:fs')
 const path = require('node:path')
 const { mini } = require('./helpers.cjs')
 
@@ -19,6 +19,7 @@ function check(name, exe, args) {
 
 check(`WCC 编译 ${pages.length} 个 WXML`, path.join(bin, 'wcc.exe'), pages.map(page => `${page}.wxml`))
 check(`WCSC 编译 ${pages.length + 1} 个 WXSS`, path.join(bin, 'wcsc.exe'), ['app.wxss', ...pages.map(page => `${page}.wxss`)])
-for (const file of ['app.js', 'utils/api.js', 'utils/favorites.js', ...pages.map(page => `${page}.js`)]) {
+const utils = readdirSync(path.join(mini, 'utils')).filter(file => file.endsWith('.js')).map(file => `utils/${file}`)
+for (const file of ['app.js', ...utils, ...pages.map(page => `${page}.js`)]) {
   check(`JS 语法 ${file}`, process.execPath, ['--check', file])
 }

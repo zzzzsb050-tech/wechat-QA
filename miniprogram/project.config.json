@@ -1,6 +1,6 @@
 {
-  "description": "课程资料检索与原文定位",
-  "projectname": "course-material-finder",
+  "description": "课程资料检索与带出处问答",
+  "projectname": "wechat-QA",
   "appid": "touristappid",
   "compileType": "miniprogram",
   "miniprogramRoot": "./",
