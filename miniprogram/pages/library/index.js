@@ -39,15 +39,16 @@ Page({
   },
 
   async loadDocuments() {
-    if (this.data.loading) return
     this.setData({ loading: true, error: '' })
+    const request = listDocuments()
+    this.documentRequest = request
     try {
-      const { documents } = await listDocuments()
-      this.setData({ documents: documents.map(displayDocument) })
+      const { documents } = await request
+      if (this.documentRequest === request) this.setData({ documents: documents.map(displayDocument) })
     } catch (error) {
-      this.setData({ error: error.message })
+      if (this.documentRequest === request) this.setData({ error: error.message })
     } finally {
-      this.setData({ loading: false })
+      if (this.documentRequest === request) this.setData({ loading: false })
     }
   },
 

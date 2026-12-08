@@ -34,12 +34,18 @@ CHUNK_OVERLAP = 100
 PAGE_BREAK = re.compile(r"(?m)^[ \t]*<!-- page -->[ \t]*$|\f")
 PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n+")
 XML_DECLARATION = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)\b", flags=re.IGNORECASE)
+ALTERNATE_CONTENT = "{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"
 SLIDE_PART = re.compile(r"ppt/slides/[^/]+\.xml")
-QUESTION_FILLERS = re.compile(
-    r"请问|你好|请告诉我|我想知道|是什么|什么是|怎么样|有什么|为什么|怎么|如何|"
-    r"能不能|能否|可以|请解释|请说明|列举|一下|有哪些|哪一页|根据|上传的|这份|这些|上述|"
-    r"文档中|资料中|课件中|请回答"
+SLIDE_RELATIONSHIP_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+STRICT_SLIDE_RELATIONSHIP_ID = "{http://purl.oclc.org/ooxml/officeDocument/relationships}id"
+QUESTION_PREFIX = re.compile(
+    r"^(?:(?:请问|你好|请告诉我|我想知道|什么是|为什么|怎么|如何|能不能|能否|"
+    r"请解释|请说明|请回答|请列举|有哪些|"
+    r"(?:上传的|这份|这些|上述)?(?:文档|资料|课件)(?:中|里)|"
+    r"请?根据(?:上传的|这份|这些|上述)?(?:文档|资料|课件)(?:中|里)?(?=[\s,，:：]|请))"
+    r"[\s,，:：]*)+"
 )
+QUESTION_SUFFIX = re.compile(r"(?:是什么|怎么样|有什么|有哪些|在?(?:哪一页|第几页)|一下)$")
 SUMMARY_QUESTION = re.compile(
     r"请?(?:简单|简要)?(?:概括|总结|梳理|介绍)(?:一下)?"
     r"(?:这(?:份|个|篇|些))?(?:文档|课件|资料|(?:的)?主要内容)(?:的?(?:主要内容|内容|要点))?"
@@ -208,9 +214,18 @@ def _tag(element: ET.Element) -> str:
     return element.tag.rpartition("}")[2]
 
 
+def _qualified_name(element: ET.Element, name: str) -> str:
+    namespace, separator, _ = element.tag.rpartition("}")
+    return namespace + separator + name
+
+
 def _paragraph_text(paragraph: ET.Element) -> str:
     runs = []
-    for child in paragraph.iter():
+    descendants = list(reversed(paragraph))
+    while descendants:
+        child = descendants.pop()
+        if child.tag == paragraph.tag:
+            continue
         tag = _tag(child)
         if tag == "t" and child.text:
             runs.append(child.text)
@@ -218,7 +233,21 @@ def _paragraph_text(paragraph: ET.Element) -> str:
             runs.append("\n")
         elif tag == "tab":
             runs.append("\t")
+        descendants.extend(reversed(child))
     return "".join(runs)
+
+
+def _select_docx_text_branches(body: ET.Element) -> None:
+    # Word can store the same text box in both a DrawingML choice and a VML fallback.
+    for alternatives in list(body.iter(ALTERNATE_CONTENT)):
+        branch = next(
+            (option for option in alternatives if any(_tag(node) == "t" and node.text for node in option.iter())),
+            None,
+        )
+        if branch is None:
+            branch = next(iter(alternatives), None)
+        if branch is not None:
+            alternatives[:] = [branch]
 
 
 def _office_units(content: bytes, suffix: str) -> Iterable[tuple[str, str]]:
@@ -229,10 +258,11 @@ def _office_units(content: bytes, suffix: str) -> Iterable[tuple[str, str]]:
                 raise DocumentError("Office 资料解压后过大，请拆分后上传")
             if suffix == ".docx":
                 document = _xml_part(archive, "word/document.xml")
-                body = next((node for node in document if _tag(node) == "body"), None)
+                body = document.find(_qualified_name(document, "body"))
                 if body is None:
                     raise DocumentError("DOCX 缺少正文，请检查文件或另存后重试")
-                paragraphs = (_paragraph_text(node) for node in body.iter() if _tag(node) == "p")
+                _select_docx_text_branches(body)
+                paragraphs = map(_paragraph_text, body.iter(_qualified_name(document, "p")))
                 yield from _group_units(paragraphs, "段")
             else:
                 yield from _slide_units(archive)
@@ -255,30 +285,53 @@ def _slide_units(archive: ZipFile) -> Iterable[tuple[str, str]]:
         if SLIDE_PART.fullmatch(normalized):
             targets[child.attrib["Id"]] = normalized
 
-    slides = [node for node in presentation.iter() if _tag(node) == "sldId"]
+    slide_list = _qualified_name(presentation, "sldIdLst")
+    slide_id = _qualified_name(presentation, "sldId")
+    slides = presentation.findall(f"{slide_list}/{slide_id}")
     if len(slides) > MAX_PAGES:
         raise DocumentError("PPTX 超过 200 张幻灯片，请拆分后上传")
     for number, slide in enumerate(slides, start=1):
-        relationship = next((value for key, value in slide.attrib.items() if key.endswith("}id")), "")
+        relationship = slide.get(SLIDE_RELATIONSHIP_ID) or slide.attrib[STRICT_SLIDE_RELATIONSHIP_ID]
         root = _xml_part(archive, targets[relationship])
         paragraphs = (_paragraph_text(node) for node in root.iter() if _tag(node) == "p")
         yield f"第 {number} 张幻灯片", "\n".join(text for text in paragraphs if text.strip())
+
+
+def _question_focus(question: str) -> str:
+    normalized = unicodedata.normalize("NFKC", question).strip().strip("。？?！!").casefold()
+    without_prefix = QUESTION_PREFIX.sub("", normalized).strip()
+    return QUESTION_SUFFIX.sub("", without_prefix).strip()
+
+
+def is_summary_question(question: str) -> bool:
+    return SUMMARY_QUESTION.fullmatch(_question_focus(question)) is not None
+
+
+def query_terms(question: str) -> tuple[str, ...]:
+    """Return the ranking terms used to select private index candidates."""
+    focus = _question_focus(question)
+    if SUMMARY_QUESTION.fullmatch(focus):
+        return ()
+    return _focus_terms(focus)
+
+
+def _focus_terms(focus: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(tokens(focus)))[:96]
 
 
 def retrieve(question: str, candidates: list[dict], limit: int = 5) -> list[dict]:
     """Return bounded evidence, favouring distinctive query terms in source text."""
     if limit <= 0 or not candidates:
         return []
-    normalized = unicodedata.normalize("NFKC", question).strip().strip("。？?！!").casefold()
-    if SUMMARY_QUESTION.fullmatch(normalized):
+    focus = _question_focus(question)
+    if SUMMARY_QUESTION.fullmatch(focus):
         if len(candidates) <= limit:
             return candidates[:]
         if limit == 1:
             return candidates[:1]
         return [candidates[index * (len(candidates) - 1) // (limit - 1)] for index in range(limit)]
 
-    focus = QUESTION_FILLERS.sub(" ", normalized)
-    terms = set(list(dict.fromkeys(tokens(focus)))[:96])
+    terms = set(_focus_terms(focus))
     if not terms:
         return []
     matches = []
@@ -296,10 +349,9 @@ def retrieve(question: str, candidates: list[dict], limit: int = 5) -> list[dict
 
     weights = {term: 1 + log((len(candidates) + 1) / (frequencies[term] + 1)) for term in frequencies}
     ranked = []
-    focus_phrase = focus.strip()
     for position, counts, title in matches:
         original = unicodedata.normalize("NFKC", candidates[position]["text"]).casefold()
-        literal_match = len(focus_phrase) >= 3 and focus_phrase in original
+        literal_match = len(focus) >= 3 and focus in original
         score = sum(weights[term] * (1 + 0.1 * min(count - 1, 3)) for term, count in counts.items())
         score += sum(weights[term] * 0.25 for term in title.intersection(counts))
         score += 1.5 * literal_match

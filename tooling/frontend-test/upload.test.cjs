@@ -47,6 +47,29 @@ test('批量上传保留 20 MiB 课件原名与授权，过大文件不会发送
   assert.equal(sandbox.routes.at(-1), '/pages/document/index?id=slides')
 })
 
+test('首次列表尚未返回时导入成功，较晚返回的旧列表不覆盖新资料', async () => {
+  let oldList
+  setupWx(request => {
+    if (request.url.endsWith('/api/session')) success(request, { token: 'workspace-1' })
+    else if (!oldList) oldList = request
+    else success(request, { documents: [document] })
+  })
+  wx.chooseMessageFile = options => options.success({
+    tempFiles: [{ name: document.name, path: 'wxfile://lecture.pptx', size: document.size_bytes }],
+  })
+  wx.uploadFile = options => options.success({ statusCode: 201, data: JSON.stringify(document) })
+  const library = page('library')
+  const oldLoad = library.onShow()
+  await new Promise(setImmediate)
+  assert(oldList)
+  await library.chooseFiles()
+  success(oldList, { documents: [] })
+  await oldLoad
+  assert.equal(library.data.uploads[0].status, '已导入')
+  assert.deepEqual(library.data.documents.map(item => item.id), [document.id])
+  assert.equal(library.data.loading, false)
+})
+
 test('私人资料详情保留原文位置，删除操作请求当前文件后返回列表', async () => {
   const sandbox = setupWx(request => {
     if (request.url.endsWith('/api/session')) success(request, { token: 'workspace-1' })

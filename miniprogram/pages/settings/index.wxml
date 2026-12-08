@@ -18,19 +18,19 @@
     </picker>
     <view wx:if="{{providerId === 'custom'}}" class="settings-field">
       <text class="field-label">API 端点</text>
-      <input class="field" id="settings-endpoint" placeholder="https://api.example.com/v1" aria-label="API 端点" value="{{baseUrl}}" bindinput="onEndpointInput" disabled="{{saving || testing}}" />
+      <input class="field" id="settings-endpoint" maxlength="300" placeholder="https://api.example.com/v1" aria-label="API 端点" value="{{baseUrl}}" bindinput="onEndpointInput" disabled="{{saving || testing}}" />
       <text class="subtle settings-help">仅支持资料服务允许的 HTTPS 地址。</text>
     </view>
     <text wx:elif="{{baseUrl}}" class="subtle settings-help">{{baseUrl}}</text>
 
     <view class="settings-field">
       <text class="field-label">模型名称</text>
-      <input class="field" id="settings-model" placeholder="填写服务商提供的模型名称" aria-label="模型名称" value="{{model}}" bindinput="onModelInput" disabled="{{saving || testing}}" />
+      <input class="field" id="settings-model" maxlength="128" placeholder="填写服务商提供的模型名称" aria-label="模型名称" value="{{model}}" bindinput="onModelInput" disabled="{{saving || testing}}" />
     </view>
 
     <view class="settings-field">
       <text class="field-label">API 密钥</text>
-      <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" aria-label="API 密钥" placeholder="{{hasKey ? '已配置，留空沿用' : '输入 API 密钥'}}" bindinput="onKeyInput" />
+      <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" maxlength="4096" aria-label="API 密钥" placeholder="{{hasKey ? '已配置，留空沿用' : '输入 API 密钥'}}" bindinput="onKeyInput" />
       <text class="subtle settings-help">密钥由后端保存，不会在页面回显。</text>
     </view>
 

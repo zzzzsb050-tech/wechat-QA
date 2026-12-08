@@ -1,11 +1,18 @@
 """BYOK destination changes, upload limits, and provider failure handling."""
 
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from threading import Event
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+import private_api
 from main import create_app
 from private_model import cited_answer
+from workspace import WorkspaceLimit
 
 
 def session(api):
@@ -58,6 +65,95 @@ def test_invalid_input_never_echoes_a_key_and_body_limit_runs_before_parser(tmp_
         assert api.get("/api/documents", headers=headers).json()["documents"] == []
 
 
+def test_session_issuance_is_limited_by_client_and_total(tmp_path, monkeypatch):
+    monkeypatch.setattr(private_api, "SESSIONS_PER_CLIENT", 2)
+    monkeypatch.setattr(private_api, "SESSIONS_PER_PROCESS", 3)
+    now = 0.0
+    monkeypatch.setattr(private_api, "monotonic", lambda: now)
+    app = create_app(tmp_path / "catalog.db")
+
+    with TestClient(app, client=("192.0.2.1", 1234)) as api:
+        assert api.post("/api/session").status_code == 201
+        assert api.post("/api/session").status_code == 201
+        limited = api.post("/api/session", headers={"X-Forwarded-For": "192.0.2.10"})
+        assert limited.status_code == 429
+        assert limited.headers["Retry-After"] == "60"
+
+    with TestClient(app, client=("192.0.2.2", 1234)) as api:
+        assert api.post("/api/session").status_code == 201
+
+    with TestClient(app, client=("192.0.2.3", 1234)) as api:
+        assert api.post("/api/session").status_code == 429
+        now = 60.0
+        assert api.post("/api/session").status_code == 201
+
+
+def test_upload_checks_workspace_capacity_before_parsing(tmp_path, monkeypatch):
+    payload = "上传资料内容".encode("utf-8")
+
+    def quota_full(workspace, size):
+        assert size == len(payload)
+        raise WorkspaceLimit("资料配额已满。")
+
+    def unexpected_parse(*args):
+        pytest.fail("quota rejection should happen before document parsing")
+
+    monkeypatch.setattr(private_api, "parse_document", unexpected_parse)
+    with open_api(tmp_path) as api:
+        headers = session(api)
+        monkeypatch.setattr(api.app.state.qa_store, "ensure_upload_capacity", quota_full)
+        result = api.post("/api/documents", headers=headers, files={"file": ("lesson.txt", payload)})
+        assert result.status_code == 422
+        assert result.json()["detail"] == "资料配额已满。"
+
+
+def test_upload_slots_reject_excess_requests_and_reopen_after_completion(tmp_path, monkeypatch):
+    monkeypatch.setattr(private_api, "CONCURRENT_UPLOADS", 1)
+    parse_document = private_api.parse_document
+    parsing = Event()
+    proceed = Event()
+
+    def wait_for_release(name, data):
+        parsing.set()
+        assert proceed.wait(timeout=5)
+        return parse_document(name, data)
+
+    monkeypatch.setattr(private_api, "parse_document", wait_for_release)
+    with open_api(tmp_path) as api, ThreadPoolExecutor(max_workers=1) as executor:
+        headers = session(api)
+        upload = {"file": ("lesson.txt", "可检索的课程内容".encode("utf-8"))}
+        first = executor.submit(api.post, "/api/documents", headers=headers, files=upload)
+        try:
+            assert parsing.wait(timeout=5)
+            busy = api.post("/api/documents", headers=headers, files=upload)
+            assert busy.status_code == 503
+            assert busy.headers["Retry-After"] == "2"
+        finally:
+            proceed.set()
+        assert first.result(timeout=5).status_code == 201
+        assert api.post("/api/documents", headers=headers, files=upload).status_code == 201
+
+
+def test_upload_read_timeout_releases_the_slot(tmp_path, monkeypatch):
+    read_form = private_api.Request.form
+
+    @asynccontextmanager
+    async def delayed_form(request, **options):
+        await asyncio.sleep(0)
+        async with read_form(request, **options) as form:
+            yield form
+
+    monkeypatch.setattr(private_api, "CONCURRENT_UPLOADS", 1)
+    monkeypatch.setattr(private_api.Request, "form", delayed_form)
+    with open_api(tmp_path) as api:
+        headers = session(api)
+        upload = {"file": ("lesson.txt", "可检索的课程内容".encode("utf-8"))}
+        with monkeypatch.context() as scoped:
+            scoped.setattr(private_api, "UPLOAD_READ_SECONDS", 0)
+            assert api.post("/api/documents", headers=headers, files=upload).status_code == 408
+        assert api.post("/api/documents", headers=headers, files=upload).status_code == 201
+
+
 @pytest.mark.parametrize(("kind", "status"), [("redirect", 502), ("timeout", 504)])
 def test_model_provider_errors_are_sanitized_and_redirects_do_not_receive_keys(tmp_path, kind, status):
     hosts = []
@@ -85,7 +181,20 @@ def test_model_provider_errors_are_sanitized_and_redirects_do_not_receive_keys(t
 
 def test_citation_numbers_match_first_use_order_and_preserve_exact_source():
     sources = [{"id": "first", "text": "原文一"}, {"id": "second", "text": "原文二"}]
-    result = cited_answer("先说明其二。[2] 再回答其一。[1] 两处都能核对。[2]", sources)
+    result = cited_answer("先说明其二。【出处2】 再回答其一。【出处1】 两处都能核对。【出处2】", sources)
     assert result["status"] == "answered"
     assert result["answer"] == "先说明其二。[1] 再回答其一。[2] 两处都能核对。[1]"
     assert result["citations"] == [sources[1], sources[0]]
+
+
+def test_array_indices_are_literal_and_only_explicit_citations_are_linked():
+    sources = [{"id": "authoritative", "text": "tempFiles 是文件数组。"}, {"id": "other", "text": "连接模型。"}]
+    result = cited_answer("读取 tempFiles[0] 或 tempFiles[2]。【出处1】", sources)
+    assert result["status"] == "answered"
+    assert result["answer"] == "读取 tempFiles[0] 或 tempFiles[2]。[1]"
+    assert result["citations"] == sources[:1]
+    assert result["answer_parts"] == [
+        {"text": "读取 tempFiles[0] 或 tempFiles[2]。"},
+        {"text": "[1]", "number": 1},
+    ]
+    assert cited_answer("只有普通下标 tempFiles[1]。", sources)["status"] == "uncited"

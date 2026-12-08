@@ -4,15 +4,8 @@
     <text class="subtle">结果附上命中的资料和页码。</text>
   </view>
   <view class="card query-card">
-    <input id="search-query" class="query" placeholder="输入关键词或问题" aria-label="检索内容" value="{{query}}" maxlength="120" confirm-type="search" bindinput="onQueryInput" bindconfirm="onSearch" disabled="{{loading}}" />
-    <view class="mode-row">
-      <view>
-        <text class="mode-title">模型辅助检索</text>
-        <text class="subtle mode-help">从问题中补充相关检索词</text>
-      </view>
-      <switch id="search-expand" aria-label="模型辅助检索" color="#0b6270" checked="{{expand}}" disabled="{{loading}}" bindchange="onExpandChange" />
-    </view>
-    <button id="search-submit" class="primary" bindtap="onSearch" loading="{{loading}}" disabled="{{loading}}">{{loading ? '正在检索' : '检索'}}</button>
+    <input id="search-query" class="query" placeholder="输入课程关键词" aria-label="检索内容" value="{{query}}" maxlength="120" confirm-type="search" bindinput="onQueryInput" bindconfirm="onSearch" disabled="{{loading}}" />
+    <button id="search-submit" class="primary query-submit" bindtap="onSearch" loading="{{loading}}" disabled="{{loading}}">{{loading ? '正在检索' : '检索'}}</button>
   </view>
 
   <view wx:if="{{error}}" class="state state-error">{{error}}</view>
@@ -22,9 +15,7 @@
       <text class="subtle">{{results.length}} 条</text>
     </view>
     <view class="search-context">
-      <text id="search-mode" class="search-mode {{mode === 'fallback' ? 'search-fallback' : ''}}">{{modeLabel}}</text>
-      <text class="subtle result-query">{{searchedQuery}}</text>
-      <text wx:if="{{terms}}" class="subtle result-terms">检索词 {{terms}}</text>
+      <text class="subtle result-query">检索词 {{searchedQuery}}</text>
     </view>
     <view wx:if="{{!results.length}}" class="state">未找到相关原文。可以试试课件里的术语或更短的关键词。</view>
     <view wx:for="{{results}}" wx:key="key" class="card search-result" bindtap="openResult" data-id="{{item.materialId}}" data-page="{{item.page}}" hover-class="result-hover">

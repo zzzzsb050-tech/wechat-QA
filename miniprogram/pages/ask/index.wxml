@@ -4,6 +4,10 @@
     <button class="chat-tool" id="chat-samples" bindtap="openSamples">样例资料</button>
     <button class="chat-tool" id="chat-settings" bindtap="openSettings">模型设置</button>
   </view>
+  <view wx:if="{{hasOlderTurns}}" class="chat-history-tools">
+    <button wx:if="{{archiveStart !== 0}}" class="chat-text-button" id="chat-history-previous" bindtap="showEarlierTurns" disabled="{{!!pendingTurnId}}">查看更早对话</button>
+    <button wx:if="{{archiveStart >= 0}}" class="chat-text-button" id="chat-history-latest" bindtap="showLatestTurns" disabled="{{!!pendingTurnId}}">回到最新对话</button>
+  </view>
 
   <scroll-view class="chat-scroll" id="chat-scroll" scroll-y="{{true}}" scroll-with-animation="{{true}}" scroll-into-view="{{scrollTarget}}">
     <view class="chat-flow">
@@ -14,7 +18,8 @@
 
       <view wx:if="{{setupError}}" class="chat-notice chat-warning" id="chat-setup-error">
         <text>{{setupError}}</text>
-        <button class="chat-text-button" id="chat-load-retry" bindtap="loadScope">重新读取</button>
+        <button class="chat-text-button" id="chat-load-retry" bindtap="loadScope" disabled="{{resettingWorkspace}}">重新读取</button>
+        <button wx:if="{{setupAuthError}}" class="chat-text-button" id="chat-reset-workspace" bindtap="confirmResetWorkspace" disabled="{{resettingWorkspace || !!pendingTurnId}}">创建新资料空间</button>
       </view>
       <view wx:elif="{{setupLoading && !ready}}" class="chat-notice">正在读取资料…</view>
       <view wx:elif="{{ready && scopes.length < 2}}" class="chat-notice">
@@ -70,16 +75,16 @@
 
   <view class="chat-composer-wrap">
     <view class="chat-composer" id="chat-composer">
-      <textarea class="question-field" id="ask-question" aria-label="问题或检索词" maxlength="500" value="{{question}}" bindinput="onQuestionInput" bindblur="onComposerBlur" bindkeyboardheightchange="onKeyboardHeightChange" confirm-type="send" bindconfirm="onAsk" adjust-position="{{false}}" disable-default-padding="{{true}}" placeholder="输入问题或检索词…" />
+      <textarea class="question-field" id="ask-question" aria-label="问题或检索词" maxlength="500" value="{{question}}" bindinput="onQuestionInput" bindblur="onComposerBlur" bindkeyboardheightchange="onKeyboardHeightChange" confirm-type="send" bindconfirm="onAsk" adjust-position="{{false}}" disable-default-padding="{{true}}" placeholder="输入问题或检索词…" disabled="{{archiveStart >= 0}}" />
       <view class="composer-actions">
-        <picker id="ask-scope" class="scope-picker" aria-label="资料范围" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{!ready}}" bindchange="onScopeChange">
+        <picker id="ask-scope" class="scope-picker" aria-label="资料范围" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{!ready || archiveStart >= 0}}" bindchange="onScopeChange">
           <view class="scope-button">
             <text class="scope-label">{{scopeName}}</text>
             <text class="scope-arrow" aria-hidden="true">⌄</text>
           </view>
         </picker>
-        <button class="composer-search" id="ask-search" bindtap="onSearch" disabled="{{!!pendingTurnId || !ready || !question}}">搜原文</button>
-        <button class="composer-send" id="ask-submit" bindtap="onAsk" disabled="{{!!pendingTurnId || !ready || !question}}">提问</button>
+        <button class="composer-search" id="ask-search" bindtap="onSearch" disabled="{{!!pendingTurnId || !ready || !question || archiveStart >= 0}}">搜原文</button>
+        <button class="composer-send" id="ask-submit" bindtap="onAsk" disabled="{{!!pendingTurnId || !ready || !question || archiveStart >= 0}}">提问</button>
       </view>
     </view>
     <text wx:if="{{composerError}}" class="composer-error" id="ask-error">{{composerError}}</text>

@@ -4,8 +4,10 @@ function httpError(statusCode) {
   return '服务暂时不可用，请稍后重试。'
 }
 
-function request(path, { method = 'GET', data, timeout = 12000, headers = {}, describeError = httpError } = {}) {
-  const { apiBase } = getApp().globalData
+function request(path, {
+  method = 'GET', data, timeout = 12000, headers = {}, describeError = httpError,
+  apiBase = getApp().globalData.apiBase,
+} = {}) {
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${apiBase}${path}`,
@@ -17,7 +19,9 @@ function request(path, { method = 'GET', data, timeout = 12000, headers = {}, de
         if (response.statusCode >= 200 && response.statusCode < 300) {
           resolve(response.data)
         } else {
-          reject(new Error(describeError(response.statusCode)))
+          const error = new Error(describeError(response.statusCode))
+          error.statusCode = response.statusCode
+          reject(error)
         }
       },
       fail() {
@@ -39,12 +43,10 @@ function getSource(id, page) {
   return request(`/api/materials/${encodeURIComponent(id)}/pages/${page}`)
 }
 
-function searchMaterials(query, expand) {
+function searchMaterials(query) {
   return request('/api/search', {
     method: 'POST',
-    data: { query, expand },
-    // 给后端留出等待模型和返回回退结果的时间。
-    timeout: expand ? 45000 : undefined,
+    data: { query },
   })
 }
 

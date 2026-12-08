@@ -1,14 +1,39 @@
-const { askDocuments, searchDocuments, listDocuments, getSettings } = require('../../utils/workspace')
+const {
+  askDocuments, searchDocuments, listDocuments, getSettings, resetWorkspaceSession,
+} = require('../../utils/workspace')
 const { evidencePath } = require('../../utils/documents')
 
 const allDocuments = { id: '', name: '全部我的资料' }
+const maxVisibleTurns = 32
+const keepPreviousTurns = 24
+const maxHistoryCharacters = 80 * 1024
 
-function answerParts(answer, citationCount) {
+function legacyAnswerParts(answer, citationCount) {
   return answer.split(/(\[\d+\])/).filter(Boolean).map((value, key) => {
     const reference = value.match(/^\[([1-9]\d*)\]$/)
     const number = reference ? Number(reference[1]) : 0
     return { key, value, number: number <= citationCount ? number : 0 }
   })
+}
+
+function structuredAnswerParts(parts, citationCount) {
+  if (!Array.isArray(parts)) return []
+  return parts.filter(part => typeof part?.text === 'string').map(({ text, number }, key) => ({
+    key, value: text,
+    number: Number.isInteger(number) && number > 0 && number <= citationCount ? number : 0,
+  }))
+}
+
+function historyPageStart(turns, end, limit = maxVisibleTurns) {
+  let start = end
+  let characters = 0
+  // Bound every full-page update using a conservative estimate of its UTF-8 size.
+  while (start > 0 && end - start < limit) {
+    characters += JSON.stringify(turns[start - 1]).length
+    if (characters > maxHistoryCharacters && start < end) break
+    start -= 1
+  }
+  return start
 }
 
 function numberCitations(citations) {
@@ -20,15 +45,18 @@ function numberCitations(citations) {
 
 Page({
   data: {
-    question: '', turns: [], pendingTurnId: 0, composerError: '', keyboardHeight: 0,
+    question: '', turns: [], hasOlderTurns: false, archiveStart: -1,
+    pendingTurnId: 0, composerError: '', keyboardHeight: 0,
     latestAnchor: '', scrollTarget: '', scopeId: '', scopeName: allDocuments.name,
     scopeIndex: 0, scopes: [allDocuments], scopeMissing: false, setupLoading: false,
-    ready: false, setupError: '', hasKey: false,
+    ready: false, setupError: '', hasKey: false, setupAuthError: false, resettingWorkspace: false,
   },
 
   onLoad(options = {}) {
     this.nextTurnId = 0
     this.nextAnchor = 0
+    this.archivedTurns = []
+    this.latestTurns = null
     if (options.id) this.setChatScope(options.id)
   },
 
@@ -49,19 +77,54 @@ Page({
   },
 
   async loadScope() {
-    if (this.data.setupLoading) return
-    this.setData({ setupLoading: true, setupError: '' })
+    if (this.data.resettingWorkspace) return
+    this.setData({ setupLoading: true, setupError: '', setupAuthError: false })
+    const request = Promise.all([listDocuments(), getSettings()])
+    this.scopeRequest = request
     try {
-      const [{ documents }, settings] = await Promise.all([listDocuments(), getSettings()])
+      const [{ documents }, settings] = await request
+      if (this.scopeRequest !== request) return
       const scopes = [allDocuments, ...documents.map(({ id, name }) => ({ id, name }))]
       this.setData({
         ...this.updateScope(scopes, this.data.scopeId), ready: true, hasKey: settings.has_api_key,
       })
     } catch (error) {
-      this.setData({ ready: false, setupError: error.message })
+      if (this.scopeRequest === request) {
+        this.setData({ ready: false, setupError: error.message, setupAuthError: error.statusCode === 401 })
+      }
     } finally {
-      this.setData({ setupLoading: false })
+      if (this.scopeRequest === request) this.setData({ setupLoading: false })
     }
+  },
+
+  confirmResetWorkspace() {
+    if (!this.data.setupAuthError || this.data.resettingWorkspace || this.data.pendingTurnId) return
+    wx.showModal({
+      title: '创建新资料空间',
+      content: '本机将改用新空间，无法再通过当前凭证打开旧空间。当前聊天会清空。',
+      confirmText: '创建',
+      success: ({ confirm }) => { if (confirm) this.resetWorkspace() },
+    })
+  },
+
+  async resetWorkspace() {
+    if (!this.data.setupAuthError || this.data.resettingWorkspace || this.data.pendingTurnId) return
+    this.setData({ resettingWorkspace: true })
+    try {
+      await resetWorkspaceSession()
+      this.archivedTurns = []
+      this.latestTurns = null
+      this.setData({
+        ...this.updateScope([allDocuments], ''), turns: [], hasOlderTurns: false, archiveStart: -1,
+        latestAnchor: '', scrollTarget: '', composerError: '',
+      })
+    } catch (error) {
+      this.setData({ setupError: error.message })
+      return
+    } finally {
+      this.setData({ resettingWorkspace: false })
+    }
+    return this.loadScope()
   },
 
   setChatScope(scopeId) {
@@ -106,6 +169,27 @@ Page({
     return this.startTurn('search')
   },
 
+  showEarlierTurns() {
+    const { archiveStart, pendingTurnId, turns } = this.data
+    if (pendingTurnId || !this.archivedTurns.length || archiveStart === 0) return
+    if (archiveStart < 0) {
+      const latestStart = historyPageStart(turns, turns.length)
+      this.archivedTurns.push(...turns.slice(0, latestStart))
+      this.latestTurns = turns.slice(latestStart)
+    }
+    const end = archiveStart < 0 ? this.archivedTurns.length : archiveStart
+    const start = historyPageStart(this.archivedTurns, end)
+    this.scrollToLatest({ turns: this.archivedTurns.slice(start, end), archiveStart: start, keyboardHeight: 0 })
+    if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard()
+  },
+
+  showLatestTurns() {
+    if (this.data.archiveStart < 0 || this.data.pendingTurnId) return
+    const turns = this.latestTurns
+    this.latestTurns = null
+    this.scrollToLatest({ turns, archiveStart: -1 })
+  },
+
   checkSetup(action) {
     if (!this.data.ready) return '资料或模型设置还没有读取成功。'
     if (action === 'ask' && !this.data.hasKey) return '请先在模型设置中保存 API 密钥。'
@@ -113,7 +197,7 @@ Page({
   },
 
   startTurn(action) {
-    if (this.data.pendingTurnId) return
+    if (this.data.pendingTurnId || this.data.archiveStart >= 0) return
     const question = this.data.question.trim()
     let error = this.checkSetup(action)
     if (!question || question.length > 500 || !/[a-z0-9\u3400-\u9fff]/i.test(question.normalize('NFKC'))) {
@@ -131,8 +215,16 @@ Page({
       id: ++this.nextTurnId, question, action, scopeId, scopeName, status: 'pending',
       citations: [], answerParts: [], error: '',
     }
+    const turns = this.data.turns
+    let append = { [`turns[${turns.length}]`]: turn }
+    if (turns.length === maxVisibleTurns) {
+      const batch = [...turns, turn]
+      const start = historyPageStart(batch, batch.length, keepPreviousTurns + 1)
+      this.archivedTurns.push(...batch.slice(0, start))
+      append = { turns: batch.slice(start), hasOlderTurns: true }
+    }
     this.scrollToLatest({
-      turns: [...this.data.turns, turn], pendingTurnId: turn.id, question: '',
+      ...append, pendingTurnId: turn.id, question: '',
       composerError: '', keyboardHeight: 0,
     })
     if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard()
@@ -159,7 +251,9 @@ Page({
       if (turn.action === 'ask') {
         const response = await askDocuments({ question: turn.question, ...scope })
         const citations = numberCitations(response.citations)
-        const parts = answerParts(response.answer || '', citations.length)
+        const parts = response.answer_parts === undefined
+          ? legacyAnswerParts(response.answer || '', citations.length)
+          : structuredAnswerParts(response.answer_parts, citations.length)
         const grounded = response.status === 'answered' && parts.some(part => part.number)
         const status = grounded ? 'answered' : response.status === 'no_evidence' ? 'no_evidence' : 'uncited'
         result = { status, citations, answerParts: grounded ? parts : [] }
@@ -174,9 +268,12 @@ Page({
   },
 
   updateTurn(id, changes, pendingTurnId) {
-    const turns = this.data.turns.map(turn => turn.id === id ? { ...turn, ...changes } : turn)
-    const state = { turns, pendingTurnId }
-    if (turns[turns.length - 1].id === id) this.scrollToLatest(state)
+    const index = this.data.turns.findIndex(turn => turn.id === id)
+    if (index < 0) return
+    const turn = { ...this.data.turns[index], ...changes }
+    if (this.data.archiveStart >= 0) this.archivedTurns[this.data.archiveStart + index] = turn
+    const state = { [`turns[${index}]`]: turn, pendingTurnId }
+    if (index === this.data.turns.length - 1) this.scrollToLatest(state)
     else this.setData(state)
   },
 

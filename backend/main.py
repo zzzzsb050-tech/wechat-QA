@@ -12,7 +12,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictBool
 
 from catalog import build_catalog, connect, get_material, get_page, list_materials
-from model import ModelSettings, expand_query
 from private_api import PrivateRequestPolicy, create_private_router
 from search import lookup, tokens
 from workspace import WorkspaceStore
@@ -32,7 +31,6 @@ def create_app(
 ) -> FastAPI:
     database = db_path or Path(os.getenv("COURSE_DB_PATH") or BACKEND / "runtime" / "catalog.sqlite3")
     course_materials = materials_dir or Path(os.getenv("COURSE_MATERIALS_DIR") or BACKEND / "samples")
-    model = ModelSettings.from_environment()
     private_database = qa_db_path or Path(os.getenv("QA_DB_PATH") or database.parent / "workspaces.sqlite3")
 
     @asynccontextmanager
@@ -59,7 +57,7 @@ def create_app(
 
     @app.get("/api/health")
     def health() -> dict:
-        return {"status": "ok", "modelConfigured": model is not None}
+        return {"status": "ok", "modelConfigured": False}
 
     @app.get("/api/materials")
     def materials() -> list[dict]:
@@ -84,11 +82,8 @@ def create_app(
         query = " ".join(body.query.split())
         if not tokens(query):
             raise HTTPException(422, "请输入可检索的关键词")
-        expanded = expand_query(model, query) if body.expand and model else []
-        mode = "keyword"
-        if body.expand:
-            mode = "expanded" if expanded else "fallback"
-        terms = [query, *expanded]
+        mode = "fallback" if body.expand else "keyword"
+        terms = [query]
         with closing(connect(database)) as db:
             results = lookup(db, terms)
         return {"query": query, "mode": mode, "terms": terms, "results": results}

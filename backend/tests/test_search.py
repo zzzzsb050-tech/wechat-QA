@@ -1,5 +1,6 @@
 """F3 中文检索、边界输入及原文证据。"""
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -39,6 +40,25 @@ def test_synonyms_are_not_assumed_to_be_literal_matches(api):
     assert result.status_code == 200
     assert result.json()["mode"] == "keyword"
     assert result.json()["results"] == []
+
+
+def test_legacy_expansion_falls_back_even_with_operator_credentials(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "https://model.example/v1")
+    monkeypatch.setenv("LLM_MODEL", "sample-model")
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+
+    def reject_outbound_request(*args, **kwargs):
+        pytest.fail("public search contacted a model provider")
+
+    monkeypatch.setattr(httpx.Client, "post", reject_outbound_request)
+    with TestClient(create_app(tmp_path / "catalog.db")) as api:
+        assert api.get("/api/health").json()["modelConfigured"] is False
+        query = {"query": "合法域名"}
+        # request() avoids the patched client post helper while exercising the actual route.
+        normal = api.request("POST", "/api/search", json=query).json()
+        fallback = api.request("POST", "/api/search", json={**query, "expand": True}).json()
+    assert normal["results"]
+    assert fallback == {**normal, "mode": "fallback"}
 
 
 def test_empty_results_and_literal_special_characters_keep_catalog_intact(api):

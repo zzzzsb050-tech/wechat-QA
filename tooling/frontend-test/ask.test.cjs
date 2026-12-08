@@ -94,6 +94,154 @@ test('接连提问和搜原文均保留旧记录，各条编号按自己的出�
   ])
 })
 
+test('结构化回答只给后端明确标注的编号添加出处链接', async () => {
+  const sandbox = setupWx(request => sampleResponses(request, {
+    status: 'answered',
+    answer: '原文写成 [1]，结论见 [1]。',
+    answer_parts: [{ text: '原文写成 [1]，结论见 ' }, { text: '[1]', number: 1 }, { text: '。' }],
+    citations: [first],
+  }))
+  const ask = page('ask')
+  ask.onLoad()
+  await ask.onShow()
+  ask.onQuestionInput(input('请说明例子'))
+  await ask.onAsk()
+  const [turn] = ask.data.turns
+  assert.deepEqual(turn.answerParts.map(part => [part.value, part.number]), [
+    ['原文写成 [1]，结论见 ', 0], ['[1]', 1], ['。', 0],
+  ])
+  ask.openCitation(tap({ turn: turn.id, number: 1 }))
+  assert.equal(sandbox.routes.at(-1), '/pages/evidence/index?id=class-notes&chunk=a&number=1')
+})
+
+test('重新显示首页时比旧的在途请求更新范围与模型配置', async () => {
+  let oldSettings
+  setupWx(request => {
+    if (request.url.endsWith('/api/settings') && !oldSettings) oldSettings = request
+    else sampleResponses(request)
+  })
+  const ask = page('ask')
+  ask.onLoad()
+  const oldLoad = ask.onShow()
+  await new Promise(setImmediate)
+  assert(oldSettings)
+  await ask.onShow()
+  success(oldSettings, { has_api_key: false })
+  await oldLoad
+  assert.equal(ask.data.ready, true)
+  assert.equal(ask.data.hasKey, true)
+  assert.equal(ask.data.setupLoading, false)
+})
+
+test('首页仅在用户明确选择后替换失效凭证，创建失败保留原凭证', async () => {
+  const key = `wechat-qa:workspace:v2:${encodeURIComponent('http://test.school')}`
+  const storage = new Map([[key, 'old-workspace']])
+  let failCreation = true
+  const sandbox = setupWx(request => {
+    if (request.url.endsWith('/api/session')) {
+      if (failCreation) request.fail()
+      else success(request, { token: 'new-workspace' })
+    } else if (request.header.Authorization === 'Bearer old-workspace') {
+      request.success({ statusCode: 401 })
+    } else if (request.url.endsWith('/api/documents')) {
+      success(request, { documents: [] })
+    } else {
+      success(request, { has_api_key: false })
+    }
+  }, storage)
+  const ask = page('ask')
+  ask.onLoad()
+  ask.archivedTurns.push({ id: 1, question: '更早的对话' })
+  ask.setData({ turns: [{ id: 2, question: '旧对话' }], hasOlderTurns: true })
+  await ask.onShow()
+  assert.equal(ask.data.setupAuthError, true)
+  let modal
+  wx.showModal = options => { modal = options }
+  ask.confirmResetWorkspace()
+  modal.success({ confirm: false })
+  assert.equal(sandbox.requests.filter(request => request.url.endsWith('/api/session')).length, 0)
+  await ask.resetWorkspace()
+  assert.equal(storage.get(key), 'old-workspace')
+  assert.equal(ask.data.turns.length, 1)
+  assert.equal(ask.archivedTurns.length, 1)
+
+  failCreation = false
+  await ask.resetWorkspace()
+  assert.equal(storage.get(key), 'new-workspace')
+  assert.equal(ask.data.setupAuthError, false)
+  assert.equal(ask.data.ready, true)
+  assert.deepEqual(ask.data.turns, [])
+  assert.deepEqual(ask.archivedTurns, [])
+  assert.equal(ask.data.hasOlderTurns, false)
+})
+
+test('长会话按载荷分页保留早期消息，重试与出处仍对应原回合', async () => {
+  const answer = '课程例子用来说明定义和条件。'.repeat(350)
+  const reply = { status: 'answered', answer: `${answer}[1]`, citations: [first] }
+  let firstAttempt = true
+  let pendingRetry
+  const sandbox = setupWx(request => {
+    if (request.url.endsWith('/api/ask') && request.data.question === '请说明第 1 个例子') {
+      if (firstAttempt) request.fail()
+      else pendingRetry = request
+      firstAttempt = false
+    } else sampleResponses(request, reply)
+  })
+  const ask = page('ask')
+  ask.onLoad()
+  await ask.onShow()
+  const changes = []
+  const setData = ask.setData
+  ask.setData = function (data, callback) {
+    changes.push({
+      keys: Object.keys(data),
+      bytes: Buffer.byteLength(JSON.stringify(data)),
+      answered: Object.values(data).some(turn => turn?.status === 'answered'),
+    })
+    setData.call(this, data, callback)
+  }
+  for (let i = 1; i <= 40; i++) {
+    ask.onQuestionInput(input(`请说明第 ${i} 个例子`))
+    await ask.onAsk()
+    assert(ask.data.turns.length <= 32)
+    assert.equal(ask.data.pendingTurnId, 0)
+  }
+  const replies = changes.filter(change => change.answered)
+  assert.equal(replies.length, 39)
+  assert(replies.every(change => change.keys.some(key => /^turns\[\d+\]$/.test(key)) && !change.keys.includes('turns')))
+  assert(changes.some(change => change.keys.includes('turns')))
+  assert.equal(ask.data.hasOlderTurns, true)
+  assert(ask.data.turns[0].id > 1)
+  assert.equal(ask.data.turns.at(-1).id, 40)
+
+  const earlierIds = []
+  let pages = 0
+  do {
+    ask.showEarlierTurns()
+    earlierIds.unshift(...ask.data.turns.map(turn => turn.id))
+    pages++
+  } while (ask.data.archiveStart > 0)
+  assert(pages > 1)
+  assert.equal(ask.data.turns[0].status, 'error')
+  const retry = ask.retryTurn(tap({ turn: 1 }))
+  await new Promise(setImmediate)
+  ask.showLatestTurns()
+  assert.equal(ask.data.archiveStart, 0)
+  assert.equal(pendingRetry.data.question, '请说明第 1 个例子')
+  success(pendingRetry, reply)
+  await retry
+  ask.openCitation(tap({ turn: 1, number: 1 }))
+  assert.equal(sandbox.routes.at(-1), '/pages/evidence/index?id=class-notes&chunk=a&number=1')
+  ask.showLatestTurns()
+  assert.equal(ask.data.archiveStart, -1)
+  assert.deepEqual([...earlierIds, ...ask.data.turns.map(turn => turn.id)], Array.from({ length: 40 }, (_, i) => i + 1))
+  do {
+    ask.showEarlierTurns()
+  } while (ask.data.archiveStart > 0)
+  assert.equal(ask.data.turns[0].status, 'answered')
+  assert(changes.every(change => change.bytes <= 256 * 1024))
+})
+
 test('从资料页回到已有聊天页面时只变更输入范围，不新增聊天副本', t => {
   const sandbox = setupWx(() => assert.fail('已有页面的返回不需请求后端'))
   const { openChat } = require('../../miniprogram/utils/chat')

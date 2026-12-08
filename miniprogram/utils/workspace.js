@@ -1,7 +1,17 @@
 const { request } = require('./api')
 
-const tokenKey = 'wechat-qa:workspace:v1'
-let sessionRequest = null
+const legacyTokenKey = 'wechat-qa:workspace:v1'
+const legacyApiBase = 'http://127.0.0.1:8765'
+const sessionRequests = new Map()
+
+function workspaceApiBase(address = getApp().globalData.apiBase) {
+  const match = /^(https?):\/\/([^/?#@\\\s]+)(\/[^?#\\\s]*)?$/i.exec(String(address).trim())
+  if (!match) throw new Error('请检查资料服务地址。')
+  const scheme = match[1].toLowerCase()
+  const authority = match[2].toLowerCase().replace(scheme === 'https' ? /:443$/ : /:80$/, '')
+  const path = (match[3] || '').replace(/\/+$/, '')
+  return `${scheme}://${authority}${path}`
+}
 
 function describeWorkspaceError(status) {
   if (status === 401) return '当前资料空间的凭证无效。请检查是否连接到了原后端。'
@@ -16,32 +26,57 @@ function describeWorkspaceError(status) {
   return '资料服务暂时不可用，请稍后重试。'
 }
 
-async function workspaceToken() {
+async function workspaceToken(apiBase) {
+  const tokenKey = workspaceTokenKey(apiBase)
   const existingToken = wx.getStorageSync(tokenKey)
   if (existingToken) return existingToken
-  if (!sessionRequest) {
-    sessionRequest = request('/api/session', { method: 'POST', data: {}, describeError: describeWorkspaceError })
+  // The old key has no server identity. Bind it only to the known legacy endpoint.
+  const configuredLegacyBase = getApp().globalData.legacyWorkspaceApiBase || legacyApiBase
+  if (apiBase === workspaceApiBase(configuredLegacyBase)) {
+    const legacyToken = wx.getStorageSync(legacyTokenKey)
+    if (legacyToken) {
+      wx.setStorageSync(tokenKey, legacyToken)
+      return legacyToken
+    }
+  }
+  return createWorkspaceSession(apiBase)
+}
+
+function workspaceTokenKey(apiBase) {
+  return `wechat-qa:workspace:v2:${encodeURIComponent(apiBase)}`
+}
+
+function createWorkspaceSession(apiBase) {
+  if (!sessionRequests.has(apiBase)) {
+    const pending = request('/api/session', { apiBase, method: 'POST', data: {}, describeError: describeWorkspaceError })
       .then(({ token }) => {
         if (typeof token !== 'string' || !token) throw new Error('无法取得当前资料空间的凭证。')
-        wx.setStorageSync(tokenKey, token)
+        wx.setStorageSync(workspaceTokenKey(apiBase), token)
         return token
       })
-      .finally(() => { sessionRequest = null })
+      .finally(() => { sessionRequests.delete(apiBase) })
+    sessionRequests.set(apiBase, pending)
   }
-  return sessionRequest
+  return sessionRequests.get(apiBase)
+}
+
+function resetWorkspaceSession() {
+  return createWorkspaceSession(workspaceApiBase())
 }
 
 async function workspaceRequest(path, options = {}) {
-  const token = await workspaceToken()
+  const apiBase = workspaceApiBase()
+  const token = await workspaceToken(apiBase)
   return request(path, {
     ...options,
+    apiBase,
     headers: { Authorization: `Bearer ${token}` },
     describeError: describeWorkspaceError,
   })
 }
 
 function getProviders() {
-  return request('/api/providers', { describeError: describeWorkspaceError })
+  return request('/api/providers', { apiBase: workspaceApiBase(), describeError: describeWorkspaceError })
 }
 
 function getSettings() {
@@ -83,8 +118,8 @@ function searchDocuments(data) {
 }
 
 async function uploadDocument(file, onProgress) {
-  const token = await workspaceToken()
-  const { apiBase } = getApp().globalData
+  const apiBase = workspaceApiBase()
+  const token = await workspaceToken(apiBase)
   return new Promise((resolve, reject) => {
     const task = wx.uploadFile({
       url: `${apiBase}/api/documents`,
@@ -115,6 +150,6 @@ async function uploadDocument(file, onProgress) {
 }
 
 module.exports = {
-  getProviders, getSettings, saveSettings, testModel, listDocuments, getDocument,
+  getProviders, getSettings, saveSettings, testModel, listDocuments, getDocument, resetWorkspaceSession,
   deleteDocument, getCitation, askDocuments, searchDocuments, uploadDocument,
 }

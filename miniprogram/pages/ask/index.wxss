@@ -39,6 +39,14 @@ page {
 .chat-tool.button-hover, .chat-text-button.button-hover { background: #e7ece7; }
 .chat-text-button { color: #196359; }
 
+.chat-history-tools {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 0 24rpx;
+}
+
 .chat-scroll {
   flex: 1 1 0;
   width: 100%;

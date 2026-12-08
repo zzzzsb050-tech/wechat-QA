@@ -9,28 +9,10 @@
   background: #f5f9fa;
   font-size: 31rpx;
 }
-.mode-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15rpx;
-  padding: 19rpx 0;
-}
-.mode-title { display: block; font-size: 29rpx; font-weight: 650; }
-.mode-help { display: block; }
+.query-submit { margin-top: 19rpx; }
 .results { margin-top: 37rpx; }
 .search-context { margin-bottom: 14rpx; }
-.search-mode {
-  display: inline-block;
-  padding: 4rpx 12rpx;
-  border-radius: 5rpx;
-  background-color: #e0f2ef;
-  color: #185957;
-  font-size: 23rpx;
-  font-weight: 650;
-}
-.search-fallback { background-color: #f8ebd7; color: #77471e; }
-.result-query, .result-terms { display: block; margin-top: 5rpx; overflow-wrap: anywhere; }
+.result-query { display: block; overflow-wrap: anywhere; }
 .search-result { margin-bottom: 17rpx; padding: 20rpx 24rpx; }
 .result-hover { background: #eaf5f3; }
 .result-title-row { display: flex; align-items: baseline; gap: 14rpx; }

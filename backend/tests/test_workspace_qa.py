@@ -65,7 +65,8 @@ def test_configure_upload_ask_follow_citation_and_reopen(tmp_path):
             return completion("已连通")
         context = json.dumps(request_body["messages"], ensure_ascii=False)
         assert "合法域名" in context
-        return completion("检查合法域名，并通过 HTTPS 访问后端。[1]")
+        assert "【出处1】" in context
+        return completion("检查合法域名，并通过 HTTPS 访问后端。【出处1】")
 
     with TestClient(application(tmp_path, answer)) as client:
         headers = authorize(client)
@@ -91,6 +92,7 @@ def test_configure_upload_ask_follow_citation_and_reopen(tmp_path):
         result = asked.json()
         assert result["status"] == "answered"
         assert "HTTPS" in result["answer"] and "[1]" in result["answer"]
+        assert result["answer_parts"][-1] == {"text": "[1]", "number": 1}
         citation, = result["citations"]
         assert citation["document_id"] == document["id"]
         assert citation["document_name"] == "真机联调笔记"
@@ -139,7 +141,7 @@ def test_questions_without_retrieved_content_do_not_call_model(tmp_path):
 
 def test_uncited_model_answer_is_not_published(tmp_path):
     def fabricate_reference(_):
-        return completion("这个句子没有相应依据。[99]")
+        return completion("这个句子没有相应依据。【出处99】")
 
     with TestClient(application(tmp_path, fabricate_reference)) as client:
         headers = authorize(client)

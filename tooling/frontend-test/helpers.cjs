@@ -30,7 +30,11 @@ function page(name) {
     ...definition,
     data: structuredClone(definition.data),
     setData(changes, callback) {
-      Object.assign(this.data, changes)
+      for (const [key, value] of Object.entries(changes)) {
+        const indexed = /^(\w+)\[(\d+)\]$/.exec(key)
+        if (indexed) this.data[indexed[1]][Number(indexed[2])] = value
+        else this.data[key] = value
+      }
       if (callback) callback.call(this)
     },
   }

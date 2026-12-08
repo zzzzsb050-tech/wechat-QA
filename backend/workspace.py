@@ -8,15 +8,28 @@ from pathlib import Path
 import re
 from secrets import token_urlsafe
 import sqlite3
+from time import time
 from uuid import uuid4
 
 from cryptography.fernet import Fernet
 
+from search import tokens
+
 
 MAX_DOCUMENTS = 30
 MAX_TOTAL_BYTES = 250 * 1024 * 1024
+EMPTY_WORKSPACE_TTL = 7 * 24 * 60 * 60
+ACTIVITY_WRITE_INTERVAL = 24 * 60 * 60
+MAX_SEARCH_CANDIDATES = 128
 SESSION_TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 DOCUMENT_FIELDS = "id, name, format, size_bytes, chunk_count, created_at"
+CANDIDATE_FIELDS = "c.id, c.document_id, d.name AS document_name, c.locator, c.text"
+INDEX_CHUNKS = """
+    INSERT INTO chunk_search(rowid, workspace_id, document_id, body_terms)
+    SELECT r.id, d.workspace_id, c.document_id, qa_index_terms(c.text)
+    FROM chunk_search_rows r JOIN chunks c ON c.id = r.chunk_id
+    JOIN documents d ON d.id = c.document_id
+"""
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workspaces (
     id TEXT PRIMARY KEY,
@@ -51,31 +64,42 @@ CREATE INDEX IF NOT EXISTS chunks_document ON chunks(document_id, position);
 
 
 class WorkspaceLimit(ValueError):
-    """The workspace has reached its stored-document limit."""
+    """A workspace or aggregate storage limit has been reached."""
 
 
 class MissingDocument(ValueError):
     """A selected document does not exist in this workspace."""
 
 
+def positive_limit(name: str, default: int) -> int:
+    limit = int(os.getenv(name) or default)
+    if limit <= 0:
+        raise ValueError(f"{name} must be positive")
+    return limit
+
+
 class WorkspaceStore:
     def __init__(self, path: Path):
         self.path = path
+        self.max_workspaces = positive_limit("QA_MAX_WORKSPACES", 1000)
+        self.max_stored_documents = positive_limit("QA_MAX_STORED_DOCUMENTS", 3000)
+        self.max_stored_bytes = positive_limit("QA_MAX_STORED_BYTES", 1024 * 1024 * 1024)
 
-    def connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=5)
+    def connect(self, *, timeout: float = 5) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=timeout)
         db.execute("PRAGMA foreign_keys = ON")
         db.row_factory = sqlite3.Row
         return db
 
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(self.connect()) as db, db:
+        with closing(self.connect(timeout=60)) as db, db:
             if os.name != "nt":
                 self.path.chmod(0o600)
             db.executescript(SCHEMA)
             # SQLite serializes first startup so two processes cannot create different local keys.
             db.execute("BEGIN IMMEDIATE")
+            self.migrate(db)
             configured_key = os.getenv("QA_ENCRYPTION_KEY", "").strip()
             if configured_key:
                 key = configured_key.encode("ascii")
@@ -90,11 +114,47 @@ class WorkspaceStore:
                         stream.write(key)
             self.cipher = Fernet(key)
 
+    @staticmethod
+    def migrate(db: sqlite3.Connection) -> None:
+        if "last_active_at" not in {row["name"] for row in db.execute("PRAGMA table_info(workspaces)")}:
+            db.execute("ALTER TABLE workspaces ADD COLUMN last_active_at INTEGER NOT NULL DEFAULT 0")
+            db.execute("UPDATE workspaces SET last_active_at = ?", (int(time()),))
+            db.execute("CREATE INDEX workspaces_activity ON workspaces(last_active_at)")
+        if "indexed_bytes" not in {row["name"] for row in db.execute("PRAGMA table_info(documents)")}:
+            db.execute("ALTER TABLE documents ADD COLUMN indexed_bytes INTEGER NOT NULL DEFAULT 0")
+            db.execute("""UPDATE documents SET indexed_bytes = coalesce((
+                SELECT sum(length(CAST(text AS BLOB))) FROM chunks WHERE document_id = documents.id
+            ), 0)""")
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'chunk_search'").fetchone():
+            return
+        # Use a stable integer id for FTS even if the database is vacuumed.
+        db.execute("""CREATE TABLE chunk_search_rows (
+            id INTEGER PRIMARY KEY, chunk_id TEXT NOT NULL UNIQUE REFERENCES chunks(id) ON DELETE CASCADE
+        )""")
+        db.execute("CREATE VIRTUAL TABLE chunk_search USING fts5(workspace_id, document_id, body_terms)")
+        db.execute("""CREATE TRIGGER remove_chunk_search AFTER DELETE ON chunk_search_rows BEGIN
+            DELETE FROM chunk_search WHERE rowid = old.id;
+        END""")
+        db.execute("INSERT INTO chunk_search_rows(chunk_id) SELECT id FROM chunks")
+        db.create_function("qa_index_terms", 1, lambda text: " ".join(tokens(text)))
+        db.execute(INDEX_CHUNKS)
+
     def create_session(self) -> str:
         token = token_urlsafe(32)
         digest = sha256(token.encode("ascii")).hexdigest()
+        now = int(time())
         with closing(self.connect()) as db, db:
-            db.execute("INSERT INTO workspaces VALUES (?, ?)", (uuid4().hex, digest))
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""DELETE FROM workspaces WHERE last_active_at < ?
+                AND NOT EXISTS (SELECT 1 FROM documents WHERE workspace_id = workspaces.id)
+                AND NOT EXISTS (SELECT 1 FROM model_settings WHERE workspace_id = workspaces.id)
+            """, (now - EMPTY_WORKSPACE_TTL,))
+            if db.execute("SELECT count(*) FROM workspaces").fetchone()[0] >= self.max_workspaces:
+                raise WorkspaceLimit("资料服务的工作区数量已满，请联系管理员。")
+            db.execute(
+                "INSERT INTO workspaces(id, token_hash, last_active_at) VALUES (?, ?, ?)",
+                (uuid4().hex, digest, now),
+            )
         return token
 
     def authenticate(self, token: str) -> str | None:
@@ -102,8 +162,15 @@ class WorkspaceStore:
             return None
         digest = sha256(token.encode("ascii")).hexdigest()
         with closing(self.connect()) as db:
-            row = db.execute("SELECT id FROM workspaces WHERE token_hash = ?", (digest,)).fetchone()
-        return row["id"] if row else None
+            row = db.execute("SELECT id, last_active_at FROM workspaces WHERE token_hash = ?", (digest,)).fetchone()
+            if not row:
+                return None
+            now = int(time())
+            if row["last_active_at"] < now - ACTIVITY_WRITE_INTERVAL:
+                with db:
+                    if not db.execute("UPDATE workspaces SET last_active_at = ? WHERE id = ?", (now, row["id"])).rowcount:
+                        return None
+            return row["id"]
 
     def get_settings(self, workspace: str) -> dict | None:
         with closing(self.connect()) as db:
@@ -146,25 +213,40 @@ class WorkspaceStore:
             )
             return [dict(row) for row in rows]
 
+    def ensure_upload_capacity(self, workspace: str, size: int) -> None:
+        with closing(self.connect()) as db:
+            self.check_upload_capacity(db, workspace, size)
+
+    def check_upload_capacity(self, db: sqlite3.Connection, workspace: str, size: int, indexed_bytes: int = 1) -> None:
+        used = db.execute(
+            "SELECT count(*), coalesce(sum(size_bytes), 0) FROM documents WHERE workspace_id = ?",
+            (workspace,),
+        ).fetchone()
+        if used[0] >= MAX_DOCUMENTS or used[1] + size > MAX_TOTAL_BYTES:
+            raise WorkspaceLimit("工作区最多保存 30 份资料，原文件总大小不超过 250 MiB。")
+        stored = db.execute("SELECT count(*), coalesce(sum(indexed_bytes), 0) FROM documents").fetchone()
+        if stored[0] >= self.max_stored_documents or stored[1] + indexed_bytes > self.max_stored_bytes:
+            raise WorkspaceLimit("资料服务的总存储额度已满，请联系管理员。")
+
     def insert_document(self, workspace: str, name: str, kind: str, size: int, chunks: list) -> dict:
         document_id = uuid4().hex
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+        indexed_bytes = sum(len(chunk.text.encode("utf-8")) for chunk in chunks)
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            used = db.execute(
-                "SELECT count(*), coalesce(sum(size_bytes), 0) FROM documents WHERE workspace_id = ?",
-                (workspace,),
-            ).fetchone()
-            if used[0] >= MAX_DOCUMENTS or used[1] + size > MAX_TOTAL_BYTES:
-                raise WorkspaceLimit("工作区最多保存 30 份资料，原文件总大小不超过 250 MiB。")
+            self.check_upload_capacity(db, workspace, size, indexed_bytes)
             db.execute(
-                "INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (document_id, workspace, name, kind, size, len(chunks), now),
+                """INSERT INTO documents(id, workspace_id, name, format, size_bytes, chunk_count, created_at, indexed_bytes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (document_id, workspace, name, kind, size, len(chunks), now, indexed_bytes),
             )
             db.executemany(
                 "INSERT INTO chunks VALUES (?, ?, ?, ?, ?)",
                 ((uuid4().hex, document_id, i, chunk.locator, chunk.text) for i, chunk in enumerate(chunks)),
             )
+            db.execute("INSERT INTO chunk_search_rows(chunk_id) SELECT id FROM chunks WHERE document_id = ?", (document_id,))
+            db.create_function("qa_index_terms", 1, lambda text: " ".join(tokens(text)))
+            db.execute(INDEX_CHUNKS + " WHERE c.document_id = ?", (document_id,))
         return {
             "id": document_id, "name": name, "format": kind, "size_bytes": size,
             "chunk_count": len(chunks), "created_at": now,
@@ -211,15 +293,14 @@ class WorkspaceStore:
             ).fetchone()
             return dict(row) if row else None
 
-    def get_candidates(self, workspace: str, selected: list[str] | None) -> list[dict]:
+    def get_candidates(
+        self, workspace: str, selected: list[str] | None, terms: tuple[str, ...], *, summary: bool = False,
+    ) -> list[dict]:
         if selected == []:
             return []
         with closing(self.connect()) as db:
             db.execute("BEGIN")
-            statement = """
-                SELECT c.id, c.document_id, d.name AS document_name, c.locator, c.text
-                FROM chunks c JOIN documents d ON d.id = c.document_id WHERE d.workspace_id = ?
-            """
+            scope = "FROM chunks c JOIN documents d ON d.id = c.document_id WHERE d.workspace_id = ?"
             bindings = [workspace]
             if selected is not None:
                 placeholders = ",".join("?" for _ in selected)
@@ -229,7 +310,37 @@ class WorkspaceStore:
                 )
                 if {row["id"] for row in ids} != set(selected):
                     raise MissingDocument("选中的资料不存在。")
-                statement += f" AND d.id IN ({placeholders})"
+                scope += f" AND d.id IN ({placeholders})"
                 bindings.extend(selected)
-            rows = db.execute(statement + " ORDER BY d.created_at, d.id, c.position", bindings)
+            if summary:
+                rows = db.execute(f"""
+                    WITH ordered AS (
+                        SELECT c.id, row_number() OVER (ORDER BY d.created_at, d.id, c.position) - 1 AS position,
+                               count(*) OVER () AS total {scope}
+                    )
+                    SELECT {CANDIDATE_FIELDS}
+                    FROM ordered o JOIN chunks c ON c.id = o.id JOIN documents d ON d.id = c.document_id
+                    WHERE total <= 5 OR o.position IN (0, (total - 1) / 4, (total - 1) / 2,
+                                                       (total - 1) * 3 / 4, total - 1)
+                    ORDER BY o.position
+                """, bindings)
+            elif terms:
+                body_terms = " OR ".join('"' + term + '"' for term in terms)
+                match = f'workspace_id : "{workspace}" AND body_terms : ({body_terms})'
+                if selected is not None:
+                    documents = " OR ".join('"' + document + '"' for document in selected)
+                    match += f" AND document_id : ({documents})"
+                rows = db.execute(f"""
+                    WITH shortlist AS (
+                        SELECT rowid FROM chunk_search WHERE chunk_search MATCH ?
+                        ORDER BY bm25(chunk_search, 0, 0, 1), rowid LIMIT ?
+                    )
+                    SELECT {CANDIDATE_FIELDS} {scope}
+                    AND c.id IN (
+                        SELECT r.chunk_id FROM shortlist s JOIN chunk_search_rows r ON r.id = s.rowid
+                    )
+                    ORDER BY d.created_at, d.id, c.position
+                """, (match, MAX_SEARCH_CANDIDATES, *bindings))
+            else:
+                return []
             return [dict(row) for row in rows]

@@ -1,23 +1,12 @@
 const { searchMaterials } = require('../../utils/api')
 
-const modeLabels = {
-  keyword: '普通检索',
-  expanded: '已使用模型扩展检索词',
-  fallback: '模型不可用，已改用普通检索',
-}
-
 Page({
   data: {
-    query: '', expand: false, loading: false, error: '', hasSearched: false,
-    results: [], modeLabel: '', mode: '', terms: '', searchedQuery: '',
+    query: '', loading: false, error: '', hasSearched: false, results: [], searchedQuery: '',
   },
 
   onQueryInput(event) {
     this.setData({ query: event.detail.value, error: '' })
-  },
-
-  onExpandChange(event) {
-    this.setData({ expand: event.detail.value })
   },
 
   async onSearch() {
@@ -34,15 +23,12 @@ Page({
 
     this.setData({ loading: true, error: '', hasSearched: false })
     try {
-      const response = await searchMaterials(query, this.data.expand)
+      const response = await searchMaterials(query)
       const results = response.results.map(item => ({
         ...item, key: `${item.materialId}:${item.page}`,
       }))
       this.setData({
         results,
-        mode: response.mode,
-        modeLabel: modeLabels[response.mode],
-        terms: response.terms.join(' · '),
         searchedQuery: response.query,
         hasSearched: true,
       })
