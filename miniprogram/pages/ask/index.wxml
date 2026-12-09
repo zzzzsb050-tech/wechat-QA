@@ -52,7 +52,7 @@
           <text>导入资料</text>
         </button>
       </view>
-      <view wx:elif="{{ready && !hasKey}}" class="chat-notice">
+      <view wx:elif="{{ready && modelReady && !hasKey}}" class="chat-notice">
         <text>配置模型后可提问。搜原文可直接使用。</text>
         <button class="chat-text-button action-button" id="chat-needs-key" bindtap="openSettings" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
           <image class="action-icon" src="/assets/actions/settings.png" mode="aspectFit" aria-hidden="true" />
@@ -119,7 +119,7 @@
           <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
           <text>搜原文</text>
         </button>
-        <button class="composer-send action-button" id="ask-submit" bindtap="onAsk" disabled="{{!!pendingTurnId || !ready || !question || archiveStart >= 0}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+        <button class="composer-send action-button" id="ask-submit" bindtap="onAsk" disabled="{{!!pendingTurnId || !ready || !modelReady || !question || archiveStart >= 0}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
           <image class="action-icon" src="/assets/actions/send-light.png" mode="aspectFit" aria-hidden="true" />
           <text>提问</text>
         </button>

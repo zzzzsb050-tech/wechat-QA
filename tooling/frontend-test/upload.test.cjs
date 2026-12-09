@@ -89,6 +89,28 @@ test('私人资料详情保留原文位置，删除操作请求当前文件后�
   assert(didGoBack)
 })
 
+test('从引用页删除资料后跳过同一资料的详情与引用页', async t => {
+  const sandbox = setupWx(request => {
+    if (request.url.endsWith('/api/session')) success(request, { token: 'workspace-1' })
+    else success(request, { ok: true })
+  })
+  const detail = page('document')
+  detail.documentId = 'slides'
+  const stack = [
+    { route: 'pages/library/index' },
+    { route: 'pages/document/index', documentId: 'slides' },
+    { route: 'pages/evidence/index', documentId: 'slides' },
+    detail,
+  ]
+  const previousGetCurrentPages = global.getCurrentPages
+  global.getCurrentPages = () => stack
+  t.after(() => { global.getCurrentPages = previousGetCurrentPages })
+  wx.navigateBack = ({ delta }) => { stack.splice(-delta) }
+  await detail.removeDocument()
+  assert.equal(sandbox.requests.at(-1).method, 'DELETE')
+  assert.equal(stack.at(-1).route, 'pages/library/index')
+})
+
 test('导入失败优先展示服务端字符串，异常响应使用通用提示', async () => {
   setupWx(request => success(request, { token: 'workspace-1' }))
   const file = { name: 'scan.pdf', path: 'wxfile://scan.pdf' }

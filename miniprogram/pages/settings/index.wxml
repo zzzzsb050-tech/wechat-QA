@@ -33,7 +33,7 @@
 
     <view class="settings-field">
       <text class="field-label">API 密钥</text>
-      <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" maxlength="4096" aria-label="API 密钥" placeholder="{{hasKey ? '已配置，留空沿用' : '输入 API 密钥'}}" bindinput="onKeyInput" />
+      <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" maxlength="4096" aria-label="API 密钥" placeholder="{{keyReentryRequired ? '重新输入 API 密钥' : (hasKey ? '已配置，留空沿用' : '输入 API 密钥')}}" bindinput="onKeyInput" />
       <text class="subtle settings-help">密钥由后端保存，不会在页面回显。</text>
     </view>
 

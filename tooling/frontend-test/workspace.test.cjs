@@ -109,3 +109,41 @@ test('设置页遮盖密钥，保存才提交，并清除临时输入后使用�
   assert.equal(settings.apiKeyDraft, '')
   assert.equal(settings.data.keyVisible, false)
 })
+
+test('更换密钥保存失败后，重新输入前不会发起省略密钥的保存', async () => {
+  const replacement = 'replacement-fixture'
+  const saved = { ...initial, has_api_key: true }
+  const updates = []
+  setupWx(request => {
+    if (request.url.endsWith('/api/providers')) success(request, { providers: [provider] })
+    else if (request.url.endsWith('/api/session')) success(request, { token: 'workspace-1' })
+    else if (request.method === 'PUT') {
+      updates.push(request.data)
+      if (updates.length === 1) request.fail()
+      else success(request, { ...saved, model: request.data.model })
+    } else success(request, saved)
+  })
+  const settings = page('settings')
+  await settings.onLoad()
+  settings.onKeyInput(input(replacement))
+  await settings.onSave()
+  assert.equal(settings.data.keyReentryRequired, true)
+  assert.match(settings.data.error, /请重新输入 API 密钥/)
+  assert.equal(settings.apiKeyDraft, '')
+  settings.onHide()
+  settings.onShow()
+  await settings.onSave()
+  assert.equal(updates.length, 1)
+  assert.equal(settings.data.status, '')
+
+  settings.onKeyInput(input(replacement))
+  await settings.onSave()
+  assert.deepEqual(updates.map(update => update.api_key), [replacement, replacement])
+  assert.equal(settings.data.keyReentryRequired, false)
+  assert.equal(settings.data.status, '设置已保存')
+  assert.equal(settings.apiKeyDraft, '')
+
+  settings.onModelInput(input('new-model'))
+  await settings.onSave()
+  assert.deepEqual(updates.at(-1), { provider: 'deepseek', model: 'new-model' })
+})

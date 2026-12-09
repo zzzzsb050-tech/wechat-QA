@@ -1,7 +1,7 @@
 .import-card { padding: 22rpx; }
 .import-help { display: block; margin-bottom: 18rpx; }
-.upload-list { margin-top: 18rpx; }
 .upload-item { padding: 12rpx 0; border-top: 1rpx solid #d3e1e6; }
+.upload-item:first-child { margin-top: 18rpx; }
 .file-name { display: block; font-size: 28rpx; font-weight: 650; overflow-wrap: anywhere; }
 .upload-status { display: block; color: #0b6270; font-size: 23rpx; }
 .upload-failed { color: #77471e; }

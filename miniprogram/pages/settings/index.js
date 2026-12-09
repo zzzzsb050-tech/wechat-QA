@@ -4,7 +4,7 @@ Page({
   data: {
     providers: [], providerIndex: 0, providerId: '', providerLabel: '', baseUrl: '', model: '',
     keyVisible: true, hasKey: false, dirty: false, loading: false, saving: false, testing: false,
-    error: '', status: '',
+    keyReentryRequired: false, error: '', status: '',
   },
 
   onLoad() {
@@ -45,7 +45,7 @@ Page({
     this.setData({
       providers, providerIndex, providerId: provider.id, providerLabel: provider.label,
       baseUrl: settings.base_url || provider.base_url || '', model: settings.model || provider.default_model || '',
-      hasKey: settings.has_api_key, dirty: false,
+      hasKey: settings.has_api_key, dirty: false, keyReentryRequired: false,
     })
   },
 
@@ -89,6 +89,10 @@ Page({
       this.setData({ error: '请填写模型名称。自定义端点必须使用 HTTPS。' })
       return
     }
+    if (!clear && !apiKey && this.data.keyReentryRequired) {
+      this.setData({ error: '请重新输入 API 密钥后再保存。' })
+      return
+    }
     if (!clear && !apiKey && !this.data.hasKey && this.savedSettings.has_api_key) {
       this.setData({ error: '更换服务商或端点时，请填入新密钥。' })
       return
@@ -107,7 +111,11 @@ Page({
       this.applySettings(settings)
       this.setData({ status: clear ? '已移除密钥' : '设置已保存' })
     } catch (error) {
-      this.setData({ error: error.message })
+      const keyReentryRequired = Boolean(data.api_key)
+      this.setData({
+        keyReentryRequired,
+        error: keyReentryRequired ? `${error.message} 请重新输入 API 密钥后再保存。` : error.message,
+      })
     } finally {
       this.setData({ saving: false })
     }

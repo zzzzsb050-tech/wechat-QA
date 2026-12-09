@@ -51,7 +51,17 @@ Page({
     this.setData({ deleting: true, error: '' })
     try {
       await deleteDocument(this.documentId)
-      wx.navigateBack({ delta: 1 })
+      this.setData({ record: null, chunks: [] })
+      const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+      let destination = pages.length - 1
+      while (destination >= 0 && pages[destination].documentId === this.documentId) destination--
+      const openLibrary = () => wx.reLaunch({ url: '/pages/library/index' })
+      if (pages.length && destination < 0) {
+        openLibrary()
+      } else {
+        const delta = pages.length ? pages.length - 1 - destination : 1
+        if (delta > 0) wx.navigateBack({ delta, fail: openLibrary })
+      }
     } catch (error) {
       this.setData({ error: error.message })
     } finally {

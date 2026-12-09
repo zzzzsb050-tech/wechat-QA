@@ -49,7 +49,7 @@ Page({
     pendingTurnId: 0, composerError: '', keyboardHeight: 0,
     latestAnchor: '', scrollTarget: '', scopeId: '', scopeName: allDocuments.name,
     scopeIndex: 0, scopes: [allDocuments], scopeMissing: false, setupLoading: false,
-    ready: false, setupError: '', hasKey: false, setupAuthError: false, resettingWorkspace: false,
+    ready: false, modelReady: false, hasKey: false, setupError: '', setupAuthError: false, resettingWorkspace: false,
   },
 
   onLoad(options = {}) {
@@ -78,23 +78,37 @@ Page({
 
   async loadScope() {
     if (this.data.resettingWorkspace) return
-    this.setData({ setupLoading: true, setupError: '', setupAuthError: false })
-    const request = Promise.all([listDocuments(), getSettings()])
+    const request = {}
     this.scopeRequest = request
-    try {
-      const [{ documents }, settings] = await request
+    this.setData({
+      setupLoading: true, setupError: '', setupAuthError: false, ready: false, modelReady: false, hasKey: false,
+    })
+    let documentsError, modelError
+    const update = (patch) => {
       if (this.scopeRequest !== request) return
-      const scopes = [allDocuments, ...documents.map(({ id, name }) => ({ id, name }))]
-      this.setData({
-        ...this.updateScope(scopes, this.data.scopeId), ready: true, hasKey: settings.has_api_key,
-      })
-    } catch (error) {
-      if (this.scopeRequest === request) {
-        this.setData({ ready: false, setupError: error.message, setupAuthError: error.statusCode === 401 })
+      const authError = [documentsError, modelError].find(error => error?.statusCode === 401)
+      if (authError) {
+        this.setData({ ready: false, modelReady: false, hasKey: false, setupError: authError.message, setupAuthError: true })
+        return
       }
-    } finally {
-      if (this.scopeRequest === request) this.setData({ setupLoading: false })
+      const setupError = documentsError?.message || (modelError ? '暂时无法读取模型设置，请重试。' : '')
+      this.setData({ ...patch, setupError })
     }
+    const documentsRequest = listDocuments().then(({ documents }) => {
+      const scopes = [allDocuments, ...documents.map(({ id, name }) => ({ id, name }))]
+      update({ ...this.updateScope(scopes, this.data.scopeId), ready: true })
+    }).catch(error => {
+      documentsError = error
+      update({ ready: false })
+    })
+    const modelRequest = getSettings().then(settings => {
+      update({ modelReady: true, hasKey: settings.has_api_key })
+    }).catch(error => {
+      modelError = error
+      update({ modelReady: false, hasKey: false })
+    })
+    await Promise.all([documentsRequest, modelRequest])
+    if (this.scopeRequest === request) this.setData({ setupLoading: false })
   },
 
   confirmResetWorkspace() {
@@ -191,7 +205,8 @@ Page({
   },
 
   checkSetup(action) {
-    if (!this.data.ready) return '资料或模型设置还没有读取成功。'
+    if (!this.data.ready) return '资料还没有读取成功。'
+    if (action === 'ask' && !this.data.modelReady) return '模型设置还没有读取成功。'
     if (action === 'ask' && !this.data.hasKey) return '请先在模型设置中保存 API 密钥。'
     return ''
   },

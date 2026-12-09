@@ -133,6 +133,60 @@ test('重新显示首页时比旧的在途请求更新范围与模型配置', as
   assert.equal(ask.data.setupLoading, false)
 })
 
+test('原文检索在模型设置等待或读取失败时仍可使用', async () => {
+  let pendingSettings
+  const sandbox = setupWx(request => {
+    if (request.url.endsWith('/api/settings')) pendingSettings = request
+    else sampleResponses(request, { results: [first] })
+  })
+  const ask = page('ask')
+  ask.onLoad({ id: document.id })
+  const load = ask.onShow()
+  await new Promise(setImmediate)
+  assert(pendingSettings)
+  assert.equal(ask.data.ready, true)
+  assert.equal(ask.data.setupLoading, true)
+  assert.equal(ask.data.modelReady, false)
+  ask.onQuestionInput(input('第一页'))
+  await ask.onSearch()
+  assert.equal(ask.data.turns[0].status, 'found')
+  assert.deepEqual(sandbox.requests.at(-1).data, { query: '第一页', document_ids: [document.id] })
+
+  pendingSettings.fail()
+  await load
+  assert.match(ask.data.setupError, /读取模型设置/)
+  assert.equal(ask.data.setupAuthError, false)
+  ask.onQuestionInput(input('哪些是原文'))
+  await ask.onAsk()
+  assert.match(ask.data.composerError, /模型设置还没有读取成功/)
+  assert.equal(ask.data.turns.length, 1)
+  await ask.onSearch()
+  assert.equal(ask.data.turns[1].status, 'found')
+  assert.equal(sandbox.requests.filter(request => request.url.endsWith('/documents/search')).length, 2)
+})
+
+test('模型设置返回凭证错误后，较晚的资料列表不会重新开启检索', async () => {
+  let pendingDocuments
+  const sandbox = setupWx(request => {
+    if (request.url.endsWith('/api/documents')) pendingDocuments = request
+    else if (request.url.endsWith('/api/settings')) request.success({ statusCode: 401 })
+    else sampleResponses(request)
+  })
+  const ask = page('ask')
+  ask.onLoad()
+  const load = ask.onShow()
+  await new Promise(setImmediate)
+  assert.equal(ask.data.setupAuthError, true)
+  success(pendingDocuments, { documents: [document] })
+  await load
+  assert.equal(ask.data.ready, false)
+  assert.equal(ask.data.modelReady, false)
+  assert.match(ask.data.setupError, /凭证无效/)
+  ask.onQuestionInput(input('第一页'))
+  await ask.onSearch()
+  assert.equal(sandbox.requests.filter(request => request.url.endsWith('/documents/search')).length, 0)
+})
+
 test('首页仅在用户明确选择后替换失效凭证，创建失败保留原凭证', async () => {
   const key = `wechat-qa:workspace:v2:${encodeURIComponent('http://test.school')}`
   const storage = new Map([[key, 'old-workspace']])

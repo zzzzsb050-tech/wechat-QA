@@ -10,7 +10,7 @@
       <text>{{uploading ? '正在导入资料' : '选择并上传资料'}}</text>
     </button>
     <view wx:if="{{uploadError}}" class="state state-error">{{uploadError}}</view>
-    <view wx:if="{{uploads.length}}" id="upload-progress" class="upload-list">
+    <view id="upload-progress">
       <view wx:for="{{uploads}}" wx:key="key" class="upload-item">
         <text class="file-name">{{item.name}}</text>
         <text class="upload-status {{item.failed ? 'upload-failed' : ''}}">{{item.status}}</text>
