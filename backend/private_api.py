@@ -36,6 +36,7 @@ SESSION_WINDOW_SECONDS = 60
 SESSIONS_PER_CLIENT = 8
 SESSIONS_PER_PROCESS = 60
 CONCURRENT_UPLOADS = 2
+CONCURRENT_MODELS = 4
 UPLOAD_READ_SECONDS = 120
 
 
@@ -70,14 +71,20 @@ class Workspace:
 
 
 class PrivateRequestPolicy:
-    """Bound private request bodies before parsing and prevent response caching."""
+    """Bound API request bodies before parsing and prevent private response caching."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
         path = scope.get("path", "").rstrip("/")
-        if scope["type"] != "http" or not (path in PRIVATE_PATHS or path.startswith("/api/documents/")):
+        method = scope["method"]
+        private = path in PRIVATE_PATHS or path.startswith("/api/documents/")
+        if not private and (path != "/api/search" or method != "POST"):
             await self.app(scope, receive, send)
             return
 
@@ -86,19 +93,20 @@ class PrivateRequestPolicy:
                 MutableHeaders(scope=message)["Cache-Control"] = "no-store"
             await send(message)
 
-        if scope["method"] not in {"POST", "PUT"}:
-            await self.app(scope, receive, no_store)
+        send_response = no_store if private else send
+        if method not in {"POST", "PUT"}:
+            await self.app(scope, receive, send_response)
             return
 
         limit = MAX_FILE_BYTES + MULTIPART_OVERHEAD if (
-            path == "/api/documents" and scope["method"] == "POST"
+            path == "/api/documents" and method == "POST"
         ) else MAX_JSON_BYTES
         content_length = dict(scope["headers"]).get(b"content-length", b"0")
         if not content_length.isdigit() or len(content_length) > 16:
-            await JSONResponse({"detail": "无效的请求长度。"}, 400)(scope, receive, no_store)
+            await JSONResponse({"detail": "无效的请求长度。"}, 400)(scope, receive, send_response)
             return
         if int(content_length) > limit:
-            await JSONResponse({"detail": "请求内容超过大小限制。"}, 413)(scope, receive, no_store)
+            await JSONResponse({"detail": "请求内容超过大小限制。"}, 413)(scope, receive, send_response)
             return
 
         consumed = 0
@@ -111,7 +119,7 @@ class PrivateRequestPolicy:
                 raise HTTPException(413, "请求内容超过大小限制。")
             return message
 
-        await self.app(scope, limit_body, no_store)
+        await self.app(scope, limit_body, send_response)
 
 
 def workspace_identity(
@@ -136,16 +144,19 @@ def sanitize_name(value: str) -> str:
     return value
 
 
-def find_evidence(workspace: Workspace, text: str, selected: list[str] | None) -> list[dict]:
+def find_evidence(
+    workspace: Workspace, text: str, selected: list[str] | None, *, question_mode: bool = True,
+) -> list[dict]:
     if not text:
         raise HTTPException(422, "请输入问题或检索词。")
     try:
         candidates = workspace.store.get_candidates(
-            workspace.id, selected, query_terms(text), summary=is_summary_question(text),
+            workspace.id, selected, query_terms(text, question_mode=question_mode),
+            summary=question_mode and is_summary_question(text),
         )
     except MissingDocument as exc:
         raise HTTPException(404, str(exc)) from exc
-    return retrieve(text, candidates, limit=5)
+    return retrieve(text, candidates, limit=5, question_mode=question_mode)
 
 
 def safe_settings(config: dict | None) -> dict:
@@ -167,9 +178,10 @@ def create_private_router(transport=None) -> APIRouter:
     session_attempts: deque[tuple[float, str]] = deque()
     session_lock = Lock()
     upload_slots = asyncio.Semaphore(CONCURRENT_UPLOADS)
+    model_slots = asyncio.Semaphore(CONCURRENT_MODELS)
 
-    def run_model(workspace: Workspace, messages: list[dict], max_tokens: int) -> str:
-        config = workspace.store.get_settings(workspace.id)
+    async def run_model(workspace: Workspace, messages: list[dict], max_tokens: int) -> str:
+        config = await run_in_threadpool(workspace.store.get_settings, workspace.id)
         if not config or config["encrypted_key"] is None:
             raise HTTPException(409, "请先在设置中填写模型 API Key。")
         try:
@@ -177,13 +189,16 @@ def create_private_router(transport=None) -> APIRouter:
             key = workspace.store.decrypt_key(config["encrypted_key"])
         except (ValueError, InvalidToken) as exc:
             raise HTTPException(409, "保存的模型配置已不可用，请重新填写模型设置。") from exc
-        try:
-            return complete(
-                config["provider"], base, config["model"], key, messages,
-                max_tokens=max_tokens, transport=transport,
-            )
-        except ProviderError as exc:
-            raise HTTPException(exc.status, str(exc)) from exc
+        if model_slots.locked():
+            raise HTTPException(503, "模型请求较多，请稍后重试。", headers={"Retry-After": "2"})
+        async with model_slots:
+            try:
+                return await complete(
+                    config["provider"], base, config["model"], key, messages,
+                    max_tokens=max_tokens, transport=transport,
+                )
+            except ProviderError as exc:
+                raise HTTPException(exc.status, str(exc)) from exc
 
     @router.post("/session", status_code=201)
     def create_session(request: Request) -> dict:
@@ -231,8 +246,8 @@ def create_private_router(transport=None) -> APIRouter:
         )
 
     @router.post("/settings/test")
-    def test_settings(workspace: UserWorkspace) -> dict:
-        run_model(workspace, [{"role": "user", "content": "只回答 OK。"}], 64)
+    async def test_settings(workspace: UserWorkspace) -> dict:
+        await run_model(workspace, [{"role": "user", "content": "只回答 OK。"}], 64)
         return {"ok": True}
 
     @router.get("/documents")
@@ -277,7 +292,7 @@ def create_private_router(transport=None) -> APIRouter:
 
     @router.post("/documents/search")
     def search_documents(payload: PrivateSearchInput, workspace: UserWorkspace) -> dict:
-        return {"results": find_evidence(workspace, payload.query.strip(), payload.document_ids)}
+        return {"results": find_evidence(workspace, payload.query.strip(), payload.document_ids, question_mode=False)}
 
     @router.get("/documents/{document_id}")
     def document(document_id: str, workspace: UserWorkspace) -> dict:
@@ -307,12 +322,12 @@ def create_private_router(transport=None) -> APIRouter:
         return row
 
     @router.post("/ask")
-    def ask(payload: AnswerInput, workspace: UserWorkspace) -> dict:
+    async def ask(payload: AnswerInput, workspace: UserWorkspace) -> dict:
         question = payload.question.strip()
-        sources = find_evidence(workspace, question, payload.document_ids)
+        sources = await run_in_threadpool(find_evidence, workspace, question, payload.document_ids)
         if not sources:
             return {"answer": NO_EVIDENCE, "answer_parts": [], "citations": [], "status": "no_evidence"}
-        answer = run_model(workspace, answer_messages(question, sources), 750)
+        answer = await run_model(workspace, answer_messages(question, sources), 750)
         return cited_answer(answer, sources)
 
     return router

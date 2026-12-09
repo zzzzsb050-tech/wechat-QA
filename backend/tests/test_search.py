@@ -35,6 +35,20 @@ def test_casefold_and_full_width_ascii_are_searchable(api):
     assert "HTTPS" in result.json()["results"][0]["excerpt"]
 
 
+def test_excerpt_preserves_original_text_at_normalized_match(tmp_path):
+    materials = tmp_path / "samples"
+    materials.mkdir()
+    # Ligatures expand and combining marks compose, so the folded offset differs from the source.
+    source = "ﬃ Cafe\u0301 课前提要。" * 60 + "使用 ＦａｓｔＡＰＩ 处理请求。" + "课后注记。" * 60
+    (materials / "sample.txt").write_text(source, encoding="utf-8")
+    with TestClient(create_app(tmp_path / "catalog.db", materials)) as client:
+        result = client.post("/api/search", json={"query": "FastAPI"})
+    assert result.is_success
+    match, = result.json()["results"]
+    assert "ＦａｓｔＡＰＩ" in match["excerpt"]
+    assert match["excerpt"] in source
+
+
 def test_synonyms_are_not_assumed_to_be_literal_matches(api):
     result = api.post("/api/search", json={"query": "真机连不上后端"})
     assert result.status_code == 200

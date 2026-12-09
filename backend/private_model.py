@@ -1,5 +1,6 @@
 """Validated BYOK destinations and source-backed model replies."""
 
+import asyncio
 import json
 import os
 import re
@@ -26,6 +27,7 @@ NO_EVIDENCE = "没有找到支持该问题的资料。"
 UNCITED = "模型未返回可核对的有效出处。请缩小问题范围或尝试搜索原文。"
 MAX_CONTEXT_CHARS = 1600
 MAX_UPSTREAM_BYTES = 512 * 1024
+MODEL_DEADLINE_SECONDS = 30
 
 
 class ProviderError(ValueError):
@@ -79,7 +81,7 @@ def selected_base_url(provider: str, value: str | None, allowlist: frozenset[str
     return preset["base_url"]
 
 
-def complete(
+async def complete(
     provider: str, base_url: str, model: str, api_key: str, messages: list[dict],
     *, max_tokens: int, transport=None,
 ) -> str:
@@ -88,23 +90,23 @@ def complete(
     if provider == "deepseek":
         payload["thinking"] = {"type": "disabled"}
     try:
-        with httpx.Client(
+        async with asyncio.timeout(MODEL_DEADLINE_SECONDS), httpx.AsyncClient(
             timeout=httpx.Timeout(18.0, connect=4.0), follow_redirects=False, trust_env=False,
             transport=transport,
         ) as client:
-            with client.stream(
+            async with client.stream(
                 "POST", base_url + "/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}"},
                 json=payload,
             ) as response:
                 response.raise_for_status()
                 data = bytearray()
-                for part in response.iter_bytes():
+                async for part in response.aiter_bytes():
                     if len(data) + len(part) > MAX_UPSTREAM_BYTES:
                         raise ProviderError(502, "模型响应超过处理限制。")
                     data.extend(part)
             content = json.loads(data)["choices"][0]["message"]["content"]
-    except httpx.TimeoutException as exc:
+    except (TimeoutError, httpx.TimeoutException) as exc:
         raise ProviderError(504, "模型服务暂未响应，请稍后重试。") from exc
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code in {401, 403}:

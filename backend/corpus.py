@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipFile
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
-from search import tokens
+from search import fold_text, tokens
 
 
 SUPPORTED_EXTENSIONS = {".csv", ".docx", ".md", ".pdf", ".pptx", ".txt"}
@@ -307,10 +307,10 @@ def is_summary_question(question: str) -> bool:
     return SUMMARY_QUESTION.fullmatch(_question_focus(question)) is not None
 
 
-def query_terms(question: str) -> tuple[str, ...]:
+def query_terms(question: str, *, question_mode: bool = True) -> tuple[str, ...]:
     """Return the ranking terms used to select private index candidates."""
-    focus = _question_focus(question)
-    if SUMMARY_QUESTION.fullmatch(focus):
+    focus = _question_focus(question) if question_mode else fold_text(question).strip()
+    if question_mode and SUMMARY_QUESTION.fullmatch(focus):
         return ()
     return _focus_terms(focus)
 
@@ -319,12 +319,12 @@ def _focus_terms(focus: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(tokens(focus)))[:96]
 
 
-def retrieve(question: str, candidates: list[dict], limit: int = 5) -> list[dict]:
+def retrieve(question: str, candidates: list[dict], limit: int = 5, *, question_mode: bool = True) -> list[dict]:
     """Return bounded evidence, favouring distinctive query terms in source text."""
     if limit <= 0 or not candidates:
         return []
-    focus = _question_focus(question)
-    if SUMMARY_QUESTION.fullmatch(focus):
+    focus = _question_focus(question) if question_mode else fold_text(question).strip()
+    if question_mode and SUMMARY_QUESTION.fullmatch(focus):
         if len(candidates) <= limit:
             return candidates[:]
         if limit == 1:
@@ -334,23 +334,24 @@ def retrieve(question: str, candidates: list[dict], limit: int = 5) -> list[dict
     terms = set(_focus_terms(focus))
     if not terms:
         return []
+    include_single_chars = any(len(term) == 1 and not term.isascii() for term in terms)
     matches = []
     frequencies: Counter[str] = Counter()
     for position, candidate in enumerate(candidates):
         original = candidate["text"]
-        counts = Counter(term for term in tokens(original) if term in terms)
+        counts = Counter(term for term in tokens(original, indexing=include_single_chars) if term in terms)
         if not counts:
             continue
         frequencies.update(counts.keys())
         if len(terms) > 4 and len(counts) < 2 and all(not term.isascii() for term in counts):
             continue
-        title = terms.intersection(tokens(candidate["document_name"]))
+        title = terms.intersection(tokens(candidate["document_name"], indexing=include_single_chars))
         matches.append((position, counts, title))
 
     weights = {term: 1 + log((len(candidates) + 1) / (frequencies[term] + 1)) for term in frequencies}
     ranked = []
     for position, counts, title in matches:
-        original = unicodedata.normalize("NFKC", candidates[position]["text"]).casefold()
+        original = fold_text(candidates[position]["text"])
         literal_match = len(focus) >= 3 and focus in original
         score = sum(weights[term] * (1 + 0.1 * min(count - 1, 3)) for term, count in counts.items())
         score += sum(weights[term] * 0.25 for term in title.intersection(counts))

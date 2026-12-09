@@ -21,6 +21,7 @@ MAX_TOTAL_BYTES = 250 * 1024 * 1024
 EMPTY_WORKSPACE_TTL = 7 * 24 * 60 * 60
 ACTIVITY_WRITE_INTERVAL = 24 * 60 * 60
 MAX_SEARCH_CANDIDATES = 128
+SEARCH_INDEX_VERSION = 1
 SESSION_TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")
 DOCUMENT_FIELDS = "id, name, format, size_bytes, chunk_count, created_at"
 CANDIDATE_FIELDS = "c.id, c.document_id, d.name AS document_name, c.locator, c.text"
@@ -126,18 +127,22 @@ class WorkspaceStore:
                 SELECT sum(length(CAST(text AS BLOB))) FROM chunks WHERE document_id = documents.id
             ), 0)""")
         if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'chunk_search'").fetchone():
-            return
-        # Use a stable integer id for FTS even if the database is vacuumed.
-        db.execute("""CREATE TABLE chunk_search_rows (
-            id INTEGER PRIMARY KEY, chunk_id TEXT NOT NULL UNIQUE REFERENCES chunks(id) ON DELETE CASCADE
-        )""")
-        db.execute("CREATE VIRTUAL TABLE chunk_search USING fts5(workspace_id, document_id, body_terms)")
-        db.execute("""CREATE TRIGGER remove_chunk_search AFTER DELETE ON chunk_search_rows BEGIN
-            DELETE FROM chunk_search WHERE rowid = old.id;
-        END""")
-        db.execute("INSERT INTO chunk_search_rows(chunk_id) SELECT id FROM chunks")
-        db.create_function("qa_index_terms", 1, lambda text: " ".join(tokens(text)))
+            if db.execute("PRAGMA user_version").fetchone()[0] >= SEARCH_INDEX_VERSION:
+                return
+            db.execute("DELETE FROM chunk_search")
+        else:
+            # Use a stable integer id for FTS even if the database is vacuumed.
+            db.execute("""CREATE TABLE chunk_search_rows (
+                id INTEGER PRIMARY KEY, chunk_id TEXT NOT NULL UNIQUE REFERENCES chunks(id) ON DELETE CASCADE
+            )""")
+            db.execute("CREATE VIRTUAL TABLE chunk_search USING fts5(workspace_id, document_id, body_terms)")
+            db.execute("""CREATE TRIGGER remove_chunk_search AFTER DELETE ON chunk_search_rows BEGIN
+                DELETE FROM chunk_search WHERE rowid = old.id;
+            END""")
+            db.execute("INSERT INTO chunk_search_rows(chunk_id) SELECT id FROM chunks")
+        db.create_function("qa_index_terms", 1, lambda text: " ".join(tokens(text, indexing=True)))
         db.execute(INDEX_CHUNKS)
+        db.execute(f"PRAGMA user_version = {SEARCH_INDEX_VERSION}")
 
     def create_session(self) -> str:
         token = token_urlsafe(32)
@@ -245,7 +250,7 @@ class WorkspaceStore:
                 ((uuid4().hex, document_id, i, chunk.locator, chunk.text) for i, chunk in enumerate(chunks)),
             )
             db.execute("INSERT INTO chunk_search_rows(chunk_id) SELECT id FROM chunks WHERE document_id = ?", (document_id,))
-            db.create_function("qa_index_terms", 1, lambda text: " ".join(tokens(text)))
+            db.create_function("qa_index_terms", 1, lambda text: " ".join(tokens(text, indexing=True)))
             db.execute(INDEX_CHUNKS + " WHERE c.document_id = ?", (document_id,))
         return {
             "id": document_id, "name": name, "format": kind, "size_bytes": size,

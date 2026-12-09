@@ -139,6 +139,30 @@ def test_questions_without_retrieved_content_do_not_call_model(tmp_path):
         assert explicitly_empty.json()["status"] == "no_evidence"
 
 
+def test_keyword_search_does_not_sample_unrelated_summary_evidence(tmp_path):
+    requests = []
+
+    def model(request):
+        requests.append(json.loads(request.content))
+        return completion("讲义说明合法域名的配置。【出处1】")
+
+    with TestClient(application(tmp_path, model)) as client:
+        headers = authorize(client)
+        connect_model(client, headers)
+        document = upload_lesson(client, headers)
+        scope = {"document_ids": [document["id"]]}
+        for keyword, expected in [("介绍资料", False), ("域", True)]:
+            response = client.post("/api/documents/search", headers=headers, json={"query": keyword, **scope})
+            assert response.is_success
+            assert bool(response.json()["results"]) is expected
+        assert not requests
+
+        answer = client.post("/api/ask", headers=headers, json={"question": "介绍资料", **scope})
+        assert answer.is_success
+        assert answer.json()["status"] == "answered"
+        assert len(requests) == 1
+
+
 def test_uncited_model_answer_is_not_published(tmp_path):
     def fabricate_reference(_):
         return completion("这个句子没有相应依据。【出处99】")

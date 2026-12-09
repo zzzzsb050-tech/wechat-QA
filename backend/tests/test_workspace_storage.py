@@ -8,6 +8,7 @@ import sqlite3
 import pytest
 
 from corpus import Chunk, query_terms, retrieve
+from search import tokens
 from workspace import EMPTY_WORKSPACE_TTL, MAX_SEARCH_CANDIDATES, SCHEMA, MissingDocument, WorkspaceLimit, WorkspaceStore
 
 
@@ -63,6 +64,30 @@ def test_index_shortlist_honors_scope_and_keeps_summary_sampling(tmp_path):
 
     summary = store.get_candidates(workspace, [notes["id"]], (), summary=True)
     assert [item["locator"] for item in summary] == [f"第 {n} 段" for n in (1, 40, 80, 120, 160)]
+
+
+def test_existing_private_index_is_rebuilt_for_single_character_queries(tmp_path):
+    database = tmp_path / "legacy-index.sqlite3"
+    store = WorkspaceStore(database)
+    store.initialize()
+    workspace = new_workspace(store)
+    text = "信息熵用来衡量随机变量的不确定性。"
+    store.insert_document(workspace, "信息论讲义", "txt", len(text.encode()), [Chunk("第 1 段", text)])
+    terms = query_terms("熵")
+    original = store.get_candidates(workspace, None, terms)
+    assert len(original) == 1
+    with closing(store.connect()) as db, db:
+        db.execute("UPDATE chunk_search SET body_terms = ?", (" ".join(tokens(text)),))
+        db.execute("PRAGMA user_version = 0")
+    assert not store.get_candidates(workspace, None, terms)
+
+    restarted = WorkspaceStore(database)
+    restarted.initialize()
+    restarted.initialize()
+    candidates = restarted.get_candidates(workspace, None, terms)
+    assert candidates == original
+    assert retrieve("熵", candidates) == original
+    assert restarted.get_candidates(workspace, None, query_terms("信息熵")) == original
 
 
 def test_service_quota_is_atomic_across_workspaces(tmp_path, monkeypatch):

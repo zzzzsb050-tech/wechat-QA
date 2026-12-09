@@ -1,5 +1,6 @@
 """Build and query a SQLite full-text index over local source pages."""
 
+from bisect import bisect_right
 import re
 import sqlite3
 import unicodedata
@@ -11,9 +12,13 @@ RESULT_LIMIT = 15
 EXCERPT_SIZE = 140
 
 
+def fold_text(text: str) -> str:
+    return unicodedata.normalize("NFKC", text).casefold()
+
+
 def tokens(text: str, *, indexing: bool = False) -> list[str]:
     """Keep ASCII words such as HTTPS and split Chinese text into two-character terms."""
-    words = WORD.findall(unicodedata.normalize("NFKC", text).casefold())
+    words = WORD.findall(fold_text(text))
     terms = []
     for word in words:
         if word.isascii() or len(word) == 1:
@@ -76,7 +81,9 @@ def excerpt(body: str, terms: list[str]) -> str:
     text = " ".join(body.split())
     if len(text) <= EXCERPT_SIZE:
         return text
-    folded = text.casefold()
-    position = next((position for term in terms if (position := folded.find(term.casefold())) >= 0), 0)
+    folded = fold_text(text)
+    match = next((index for term in terms if term and (index := folded.find(fold_text(term))) >= 0), 0)
+    # Normalization may expand or combine characters. Locate the source prefix for the match.
+    position = bisect_right(range(len(text) + 1), match, key=lambda end: len(fold_text(text[:end]))) - 1
     start = min(max(0, position - 28), len(text) - EXCERPT_SIZE)
     return text[start:start + EXCERPT_SIZE]

@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import private_api
+import private_model
 from main import create_app
 from private_model import cited_answer
 from workspace import WorkspaceLimit
@@ -23,6 +24,16 @@ def session(api):
 def open_api(folder, handler=None):
     transport = httpx.MockTransport(handler) if handler else None
     return TestClient(create_app(folder / "catalog.db", qa_db_path=folder / "workspaces.db", qa_transport=transport))
+
+
+def configure_model(api):
+    headers = session(api)
+    saved = api.put(
+        "/api/settings", headers=headers,
+        json={"provider": "deepseek", "model": "deepseek-flash", "api_key": "local-test-secret"},
+    )
+    assert saved.status_code == 200
+    return headers
 
 
 def test_key_is_bound_to_provider_and_exact_base_url(tmp_path, monkeypatch):
@@ -63,6 +74,17 @@ def test_invalid_input_never_echoes_a_key_and_body_limit_runs_before_parser(tmp_
         )
         assert too_large.status_code == 413
         assert api.get("/api/documents", headers=headers).json()["documents"] == []
+
+
+def test_public_search_respects_json_budget_and_serves_normal_queries(tmp_path, monkeypatch):
+    monkeypatch.setattr(private_api, "MAX_JSON_BYTES", 24)
+    with open_api(tmp_path) as api:
+        normal = api.post("/api/search", json={"query": "FastAPI"})
+        assert normal.status_code == 200
+        assert normal.json()["query"] == "FastAPI"
+        large = api.post("/api/search", json={"query": "FastAPI 工程实践"})
+        assert large.status_code == 413
+        assert large.json()["detail"] == "请求内容超过大小限制。"
 
 
 def test_session_issuance_is_limited_by_client_and_total(tmp_path, monkeypatch):
@@ -177,6 +199,68 @@ def test_model_provider_errors_are_sanitized_and_redirects_do_not_receive_keys(t
         assert "redirect.example" not in result.text
         assert "local-test-secret" not in result.text
     assert hosts == ["api.deepseek.com"]
+
+
+def test_model_deadline_cancels_response_read_and_frees_its_slot(tmp_path, monkeypatch):
+    monkeypatch.setattr(private_api, "CONCURRENT_MODELS", 1)
+    monkeypatch.setattr(private_model, "MODEL_DEADLINE_SECONDS", 0.2)
+    reading_cancelled = Event()
+    body_closed = Event()
+    calls = 0
+
+    class DelayedBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"{"
+            try:
+                await asyncio.Event().wait()
+            finally:
+                reading_cancelled.set()
+
+        async def aclose(self):
+            body_closed.set()
+
+    async def responder(request):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(200, stream=DelayedBody())
+        return httpx.Response(200, json={"choices": [{"message": {"content": "OK"}}]})
+
+    with open_api(tmp_path, responder) as api:
+        headers = configure_model(api)
+        expired = api.post("/api/settings/test", headers=headers)
+        assert expired.status_code == 504
+        assert reading_cancelled.is_set()
+        assert body_closed.is_set()
+        assert api.post("/api/settings/test", headers=headers).json() == {"ok": True}
+    assert calls == 2
+
+
+def test_ask_and_connection_test_share_model_slots_independent_of_uploads(tmp_path, monkeypatch):
+    monkeypatch.setattr(private_api, "CONCURRENT_MODELS", 1)
+    responding = Event()
+    proceed = Event()
+
+    async def responder(request):
+        responding.set()
+        assert await asyncio.to_thread(proceed.wait, 5)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "答案在资料中。【出处1】"}}]})
+
+    with open_api(tmp_path, responder) as api, ThreadPoolExecutor(max_workers=1) as executor:
+        headers = configure_model(api)
+        upload = {"file": ("lesson.txt", "资料记录了课程复测时间。".encode("utf-8"))}
+        assert api.post("/api/documents", headers=headers, files=upload).status_code == 201
+        first = executor.submit(api.post, "/api/ask", headers=headers, json={"question": "复测时间"})
+        try:
+            assert responding.wait(timeout=5)
+            busy = api.post("/api/settings/test", headers=headers)
+            assert busy.status_code == 503
+            assert busy.headers["Retry-After"] == "2"
+            assert api.post("/api/documents", headers=headers, files=upload).status_code == 201
+        finally:
+            proceed.set()
+        assert first.result(timeout=5).json()["status"] == "answered"
+        assert api.post("/api/settings/test", headers=headers).json() == {"ok": True}
 
 
 def test_citation_numbers_match_first_use_order_and_preserve_exact_source():
