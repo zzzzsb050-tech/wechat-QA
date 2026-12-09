@@ -137,6 +137,7 @@ page {
 }
 
 .chat-composer-wrap {
+  box-sizing: border-box;
   flex: none;
   width: 100%;
   padding: 12rpx 25rpx max(12rpx, env(safe-area-inset-bottom));
