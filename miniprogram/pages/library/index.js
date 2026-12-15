@@ -71,6 +71,15 @@ Page({
     if (!this.data.uploading) this.setData({ showUploads: false, uploads: [], uploadError: '' })
   },
 
+  showImportInfo() {
+    wx.showModal({
+      title: '导入要求',
+      content: '每次最多选 5 份，每份不超过 50 MB。支持文字版 PDF（最多 200 页）、DOCX、PPTX、TXT、MD、CSV。所选文件会上传到当前资料服务。',
+      showCancel: false,
+      confirmText: '知道了',
+    })
+  },
+
   async chooseFiles() {
     if (this.data.choosing || this.data.uploading) return
     if (typeof wx.chooseMessageFile !== 'function') {

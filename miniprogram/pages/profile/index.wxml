@@ -1,7 +1,6 @@
 <view class="screen">
   <view class="intro">
     <text class="heading">我的学习空间</text>
-    <text class="subtle">管理这台设备上使用的资料、收藏和模型。</text>
   </view>
   <view class="card metrics">
     <view><text class="metric">{{count === null ? '—' : count}}</text><text>课程资料</text></view>
@@ -16,22 +15,23 @@
   <view class="card menu">
     <view id="profile-favorites" class="page-row" data-page="favorites" bindtap="visit" hover-class="row-pressed" aria-role="button">
       <image class="action-icon" src="/assets/actions/bookmark.png" aria-hidden="true" />
-      <view class="row-body"><text class="row-title">我的收藏</text><text class="subtle">查看出处，整理复习备注</text></view>
+      <view class="row-body"><text class="row-title">我的收藏</text></view>
       <text class="chevron" aria-hidden="true">›</text>
     </view>
     <view class="page-row" data-page="library" bindtap="visit" hover-class="row-pressed" aria-role="button">
       <image class="action-icon" src="/assets/actions/folder.png" aria-hidden="true" />
-      <view class="row-body"><text class="row-title">我的资料</text><text class="subtle">导入、重命名或删除文件</text></view>
+      <view class="row-body"><text class="row-title">我的资料</text></view>
       <text class="chevron" aria-hidden="true">›</text>
     </view>
     <view class="page-row" data-page="settings" bindtap="visit" hover-class="row-pressed" aria-role="button">
       <image class="action-icon" src="/assets/actions/settings.png" aria-hidden="true" />
-      <view class="row-body"><text class="row-title">模型设置</text><text class="subtle">{{configured === null ? '查看连接设置' : configured ? model + ' · 已配置' : '尚未配置，仍可搜原文'}}</text></view>
+      <view class="row-body"><text class="row-title">模型设置</text></view>
+      <text wx:if="{{configured !== null}}" class="subtle">{{configured ? model + ' · 已配置' : '未配置'}}</text>
       <text class="chevron" aria-hidden="true">›</text>
     </view>
     <view class="page-row" data-page="catalog" bindtap="visit" hover-class="row-pressed" aria-role="button">
       <image class="action-icon" src="/assets/actions/books.png" aria-hidden="true" />
-      <view class="row-body"><text class="row-title">样例资料</text><text class="subtle">无需上传，试用检索和收藏</text></view>
+      <view class="row-body"><text class="row-title">样例资料</text></view>
       <text class="chevron" aria-hidden="true">›</text>
     </view>
   </view>

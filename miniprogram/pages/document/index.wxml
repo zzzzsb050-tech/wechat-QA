@@ -26,7 +26,6 @@
     <view wx:else class="card rename-box">
       <text class="field-label">资料名称</text>
       <input class="field" id="document-name" aria-label="资料名称" maxlength="128" value="{{nameDraft}}" bindinput="onNameInput" bindconfirm="saveName" confirm-type="done" disabled="{{saving}}" />
-      <text class="subtle">只更改资料库中的显示名称，原文件不受影响。</text>
       <view wx:if="{{nameError}}" class="state state-error">{{nameError}}</view>
       <view class="pair">
         <button class="action-button secondary" bindtap="cancelRename" disabled="{{saving}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>取消</text></button>
@@ -37,7 +36,7 @@
     <button class="action-button primary document-ask" bindtap="askDocument" wx:if="{{!editing}}" id="document-ask" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/message-light.png" mode="aspectFit" aria-hidden="true" /><text>就这份资料提问</text></button>
     <view class="section-row excerpt-heading">
       <text class="section-title">原文索引</text>
-      <text class="subtle">{{filter ? '匹配 ' + matchCount + ' 段' : '点选片段查看全文'}}</text>
+      <text wx:if="{{filter}}" class="subtle">匹配 {{matchCount}} 段</text>
     </view>
     <view class="filter-box">
       <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />

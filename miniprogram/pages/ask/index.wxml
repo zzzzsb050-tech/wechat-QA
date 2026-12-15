@@ -39,7 +39,6 @@
         <view wx:if="{{setupLoading && !ready}}" class="state skeleton">正在读取资料…</view>
         <view wx:elif="{{ready && scopes.length < 2}}" class="card first-use">
           <text class="section-title">从第一份课件开始</text>
-          <text class="subtle">导入后就能搜原文，无需配置模型。还没有文件？可以先试试样例。</text>
           <button class="action-button primary" bindtap="openLibrary" id="chat-needs-docs" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/upload-light.png" mode="aspectFit" aria-hidden="true" /><text>导入课程资料</text></button>
           <button class="action-button quiet-link" bindtap="openSampleSearch" id="quick-sample" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" /><text>试搜样例原文</text></button>
         </view>
@@ -76,7 +75,6 @@
             <text>可直接搜原文，提问需配置模型。</text>
             <button class="action-button quiet-link" bindtap="openSettings" id="chat-needs-key" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/settings.png" mode="aspectFit" aria-hidden="true" /><text>配置模型</text></button>
           </view>
-          <text wx:elif="{{hasKey && !resume}}" class="chat-kicker">搜原文可定位关键词，提问可获得带出处的回答。</text>
         </view>
         <view wx:elif="{{setupError}}" class="state">资料暂时无法读取，仍可从个人中心查看本机的样例收藏。</view>
       </view>
@@ -144,6 +142,5 @@
         <button class="action-button composer-send primary" bindtap="onAsk" id="ask-submit" disabled="{{!!pendingTurnId || !ready || !modelReady}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/send-light.png" mode="aspectFit" aria-hidden="true" /><text>提问</text></button>
       </view>
     </view>
-    <text class="composer-privacy">{{hasKey ? '提问会将问题和相关片段发送给已配置的模型' : '搜原文无需模型，提问需先配置模型'}}</text>
   </view>
 </view>

@@ -1,7 +1,6 @@
 <view class="screen">
   <view class="intro">
     <text class="heading">先试一份样例</text>
-    <text class="subtle">无需导入文件或配置模型。可以按页阅读，也可以用关键词查找原文。</text>
   </view>
   <view class="pair sample-actions">
     <button class="action-button primary sample-search" bindtap="openSearch" id="start-search" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/search-light.png" mode="aspectFit" aria-hidden="true" /><text>搜索样例</text></button>

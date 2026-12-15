@@ -1,7 +1,6 @@
 <view class="screen">
   <view class="intro">
     <text class="heading">问答模型</text>
-    <text class="subtle">仅提问需要模型。保存后可测试连接，搜原文无需设置。</text>
   </view>
   <view wx:if="{{loading}}" class="state skeleton">正在读取模型设置…</view>
   <view wx:if="{{error}}" class="state state-error setting-notice" id="settings-error">
@@ -24,7 +23,6 @@
       <input class="field" id="settings-endpoint" maxlength="300" placeholder="https://api.example.com/v1" aria-label="API 端点" value="{{baseUrl}}" bindinput="onEndpointInput" disabled="{{saving || testing}}" />
       <text class="subtle settings-help">仅支持资料服务允许的 HTTPS 地址。</text>
     </view>
-    <text wx:elif="{{baseUrl}}" class="subtle settings-help">使用此服务商在后端配置的地址。</text>
 
     <view class="settings-field">
       <text class="field-label">模型名称</text>
@@ -35,7 +33,6 @@
       <text class="field-label">API 密钥</text>
       <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" maxlength="4096" aria-label="API 密钥" placeholder="{{keyReentryRequired ? '重新输入 API 密钥' : (hasKey ? '已配置，留空沿用' : '输入 API 密钥')}}" bindinput="onKeyInput" />
       <view wx:else class="field key-hidden">密钥已隐藏</view>
-      <text class="subtle settings-help">密钥由后端加密保存，页面不会回显。</text>
     </view>
 
     <view class="settings-actions">

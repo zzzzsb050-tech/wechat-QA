@@ -1,7 +1,7 @@
 <view class="screen">
   <view class="intro">
     <text class="heading">复习收藏</text>
-    <text class="subtle">{{items.length}} 条 · 备注保存在这台设备上</text>
+    <text class="subtle">{{items.length}} 条</text>
   </view>
   <view wx:if="{{items.length || filter}}" class="filter-box">
     <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
@@ -19,7 +19,6 @@
   </view>
   <view wx:if="{{!visible.length && !error && !unavailable && !loading}}" class="card blank">
     <text class="blank-title">{{items.length ? '没有匹配的收藏' : '还没有收藏'}}</text>
-    <text class="subtle">{{items.length ? '请换个关键词或清空筛选。' : '在资料原文或样例页点收藏，就能在这里添加备注。'}}</text>
     <button class="action-button soft" bindtap="clearFilter" wx:if="{{items.length}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>清空筛选</text></button>
     <button class="action-button soft" bindtap="openCatalog" wx:else hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/books.png" mode="aspectFit" aria-hidden="true" /><text>浏览样例</text></button>
   </view>

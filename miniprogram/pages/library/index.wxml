@@ -1,16 +1,17 @@
 <view class="screen">
   <view class="intro library-head">
     <view>
-      <text class="heading">课程资料库</text>
+      <view class="library-title">
+        <text class="heading">课程资料库</text>
+        <button class="action-button quiet-link import-info" aria-label="查看导入要求" bindtap="showImportInfo" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text aria-hidden="true">i</text></button>
+      </view>
       <text class="subtle" wx:if="{{!error && totalSize}}">{{documents.length}} / 30 份 · {{totalSize}} / 250 MB</text>
-      <text class="subtle" wx:else>从微信会话导入</text>
     </view>
     <button class="action-button primary" id="library-upload" bindtap="chooseFiles" loading="{{uploading}}" disabled="{{choosing || uploading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
       <image wx:if="{{!uploading}}" class="action-icon" src="/assets/actions/upload-light.png" mode="aspectFit" aria-hidden="true" />
       <text>{{uploading ? '导入中' : choosing ? '选择中' : '导入资料'}}</text>
     </button>
   </view>
-  <text class="subtle import-help">每次可选 5 份，单份最多 50 MB。支持文字版 PDF（最多 200 页）、DOCX、PPTX、TXT、MD、CSV。文件将上传至当前资料服务。</text>
   <view wx:if="{{uploadError}}" class="state state-error">{{uploadError}}</view>
   <view id="upload-progress" class="card {{showUploads ? 'upload-panel' : ''}}">
     <view wx:if="{{showUploads}}" class="upload-heading">
@@ -37,7 +38,6 @@
   <view wx:elif="{{loading && !documents.length}}" class="state skeleton">正在读取资料…</view>
   <view wx:elif="{{!documents.length}}" class="card blank">
     <text class="blank-title">还没有课件</text>
-    <text class="subtle">点右上角「导入资料」，从微信会话选择文件。导入后可以提问，也可以直接查找原文。</text>
   </view>
   <view wx:elif="{{!visibleDocuments.length}}" class="card blank">
     <text class="blank-title">没有匹配的资料</text>
@@ -58,6 +58,5 @@
         <button class="action-button soft ask-file" catchtap="openAsk" data-id="{{item.id}}" aria-label="向{{item.name}}提问" disabled="{{uploading}}" hover-stop-propagation="{{true}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">提问</button>
       </view>
     </view>
-    <text class="subtle footer-hint">点文件名浏览原文、重命名或删除资料。</text>
   </block>
 </view>

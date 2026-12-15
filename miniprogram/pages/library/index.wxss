@@ -1,6 +1,9 @@
 .library-head { display: flex; gap: 14rpx; justify-content: space-between; align-items: center; margin-bottom: 18rpx; }
 .library-head button { flex: none; }
-.import-help { display: block; margin-bottom: 28rpx; line-height: 1.65; }
+.library-title { display: flex; align-items: center; margin-bottom: 8rpx; }
+.library-title .heading { margin: 0; }
+.library-title .import-info { width: 72rpx; min-height: 72rpx; padding: 0; }
+.import-info text { width: 32rpx; height: 32rpx; border: 2.5rpx solid currentColor; border-radius: 50%; font: 600 24rpx/32rpx Georgia, serif; }
 .upload-panel { padding: 6rpx 24rpx 10rpx; margin: 18rpx 0 26rpx; }
 .upload-heading, .upload-line { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; }
 .upload-heading .eyebrow { margin: 0; }
@@ -14,4 +17,3 @@
 .library-document { min-height: 122rpx; }
 .ask-file { flex: none; min-height: 72rpx; margin-left: 17rpx; padding: 10rpx 19rpx; font-size: 25rpx; border-radius: 16rpx; }
 .section-row { margin-bottom: 9rpx; }
-.footer-hint { display: block; margin: 20rpx 6rpx; }

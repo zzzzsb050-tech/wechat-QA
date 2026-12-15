@@ -1,7 +1,6 @@
 <view class="screen">
   <view class="intro">
     <text class="heading">查找样例原文</text>
-    <text class="subtle">检索样例目录，点结果可查看对应页。</text>
   </view>
   <view class="query-card">
     <view class="filter-box">
@@ -25,7 +24,6 @@
     </view>
     <view wx:if="{{!results.length}}" class="card blank">
       <text class="blank-title">未找到相关原文</text>
-      <text class="subtle">可以试试更短的关键词，或点上面的示例。</text>
     </view>
     <view wx:for="{{results}}" wx:key="key" class="card search-result" bindtap="openResult" data-id="{{item.materialId}}" data-page="{{item.page}}" hover-class="row-pressed" aria-role="button">
       <view class="result-title-row">

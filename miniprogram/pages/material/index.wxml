@@ -8,7 +8,6 @@
     <view class="intro">
       <text class="eyebrow">样例资料 · {{material.format}}</text>
       <text class="heading reader-title">{{material.title}}</text>
-      <text class="subtle">选择页码阅读原文，可逐页收藏并添加备注。</text>
     </view>
     <view class="section-row">
       <text class="section-title">原文页码</text>
