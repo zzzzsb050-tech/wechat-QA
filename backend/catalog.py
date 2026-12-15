@@ -11,6 +11,7 @@ import sqlite3
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
+from pdf_text import extract_page_text
 from search import build_index
 
 
@@ -40,7 +41,7 @@ def read_material(path: Path) -> Material:
                 raise ValueError("请先在本机解密 PDF")
             if len(reader.pages) > MAX_PAGES:
                 raise ValueError("资料超过 200 页，请拆分导入")
-            pages = tuple((page.extract_text() or "").strip() for page in reader.pages)
+            pages = tuple(extract_page_text(page).strip() for page in reader.pages)
     else:
         pages = tuple(page.strip() for page in PAGE_BREAK.split(path.read_text(encoding="utf-8-sig")))
         if len(pages) > MAX_PAGES:

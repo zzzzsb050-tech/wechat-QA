@@ -15,6 +15,7 @@ from zipfile import BadZipFile, ZipFile
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
+from pdf_text import extract_page_text
 from search import fold_text, tokens
 
 
@@ -158,7 +159,7 @@ def _pdf_units(content: bytes) -> Iterable[tuple[str, str]]:
                     total_stream_bytes += size
                     if size > MAX_PDF_STREAM_BYTES or total_stream_bytes > MAX_PDF_CONTENT_BYTES:
                         raise DocumentError("PDF 页面内容过大，请拆分或优化 PDF 后上传")
-                yield f"第 {number} 页", page.extract_text() or ""
+                yield f"第 {number} 页", extract_page_text(page, stream_data)
     except DocumentError:
         raise
     except (PyPdfError, OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError) as exc:
