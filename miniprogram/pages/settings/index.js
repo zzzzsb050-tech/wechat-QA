@@ -16,8 +16,11 @@ Page({
   },
 
   onHide() {
+    const discarded = !!this.apiKeyDraft
     this.apiKeyDraft = ''
-    this.setData({ keyVisible: false })
+    this.setData({ keyVisible: false, ...(discarded ? {
+      keyReentryRequired: true, error: '已清除未保存的密钥，请重新输入后保存。',
+    } : {}) })
   },
 
   onUnload() {
@@ -60,7 +63,7 @@ Page({
       providerIndex, providerId: provider.id, providerLabel: provider.label,
       baseUrl: (useSaved && saved.base_url) || provider.base_url || '',
       model: (useSaved && saved.model) || provider.default_model || '',
-      hasKey: useSaved && saved.has_api_key, keyVisible: false, dirty: true, status: '', error: '',
+      hasKey: useSaved && saved.has_api_key, keyVisible: false, dirty: true, status: '', error: '', keyReentryRequired: false,
     }, () => this.setData({ keyVisible: true }))
   },
 
@@ -72,7 +75,12 @@ Page({
     const baseUrl = event.detail.value
     const hasKey = this.savedSettings.has_api_key && this.savedSettings.provider === this.data.providerId
       && baseUrl.trim() === this.savedSettings.base_url
-    this.setData({ baseUrl, hasKey, dirty: true, error: '', status: '' })
+    const discarded = !!this.apiKeyDraft
+    this.apiKeyDraft = ''
+    this.setData({
+      baseUrl, hasKey, dirty: true, status: '', keyReentryRequired: discarded || this.data.keyReentryRequired,
+      keyVisible: !discarded, error: discarded ? '端点已更改，请重新输入密钥。' : '',
+    }, () => { if (discarded) this.setData({ keyVisible: true }) })
   },
 
   onKeyInput(event) {
@@ -85,8 +93,16 @@ Page({
     const { providerId: provider, baseUrl } = this.data
     const model = this.data.model.trim()
     const apiKey = (this.apiKeyDraft || '').trim()
-    if (!model || (provider === 'custom' && !/^https:\/\/[^\s/]+/i.test(baseUrl.trim()))) {
-      this.setData({ error: '请填写模型名称。自定义端点必须使用 HTTPS。' })
+    if (!/^[a-z0-9._:/-]{1,128}$/i.test(model)) {
+      this.setData({ error: '模型名称仅支持英文字母、数字及 . _ : / -，最多 128 个字符。' })
+      return
+    }
+    if (provider === 'custom' && !/^https:\/\/[^\s/@?#]+(?:\/[^\s?#]*)?$/i.test(baseUrl.trim())) {
+      this.setData({ error: '请填写允许的 HTTPS 端点，不要带查询参数。' })
+      return
+    }
+    if (!clear && ((this.apiKeyDraft && !apiKey) || (apiKey && !/^[\x21-\x7e]+$/.test(apiKey)))) {
+      this.setData({ error: '密钥包含空格或无效字符，请检查后重试。' })
       return
     }
     if (!clear && !apiKey && this.data.keyReentryRequired) {
@@ -95,6 +111,10 @@ Page({
     }
     if (!clear && !apiKey && !this.data.hasKey && this.savedSettings.has_api_key) {
       this.setData({ error: '更换服务商或端点时，请填入新密钥。' })
+      return
+    }
+    if (!clear && !apiKey && !this.data.hasKey) {
+      this.setData({ error: '首次配置请填入 API 密钥。只搜原文时可直接返回。' })
       return
     }
 
@@ -129,7 +149,7 @@ Page({
     if (this.data.dirty || this.data.saving || this.data.testing) return
     wx.showModal({
       title: '移除密钥', content: '移除后需要重新输入 API 密钥才能使用问答。',
-      confirmText: '移除', confirmColor: '#9b3f2e',
+      confirmText: '移除', confirmColor: '#b32139',
       success: ({ confirm }) => { if (confirm) this.saveConfiguration(true) },
     })
   },

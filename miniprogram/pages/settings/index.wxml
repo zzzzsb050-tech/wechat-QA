@@ -1,9 +1,9 @@
 <view class="screen">
   <view class="intro">
-    <text class="heading">模型设置</text>
-    <text class="subtle">选择服务商并使用自己的 API 密钥。</text>
+    <text class="heading">问答模型</text>
+    <text class="subtle">仅提问需要模型。保存后可测试连接，搜原文无需设置。</text>
   </view>
-  <view wx:if="{{loading}}" class="state">正在读取模型设置…</view>
+  <view wx:if="{{loading}}" class="state skeleton">正在读取模型设置…</view>
   <view wx:if="{{error}}" class="state state-error setting-notice" id="settings-error">
     <text>{{error}}</text>
     <button wx:if="{{!providers.length}}" class="action-button secondary" bindtap="loadSettings" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
@@ -24,7 +24,7 @@
       <input class="field" id="settings-endpoint" maxlength="300" placeholder="https://api.example.com/v1" aria-label="API 端点" value="{{baseUrl}}" bindinput="onEndpointInput" disabled="{{saving || testing}}" />
       <text class="subtle settings-help">仅支持资料服务允许的 HTTPS 地址。</text>
     </view>
-    <text wx:elif="{{baseUrl}}" class="subtle settings-help">{{baseUrl}}</text>
+    <text wx:elif="{{baseUrl}}" class="subtle settings-help">使用此服务商在后端配置的地址。</text>
 
     <view class="settings-field">
       <text class="field-label">模型名称</text>
@@ -34,7 +34,8 @@
     <view class="settings-field">
       <text class="field-label">API 密钥</text>
       <input wx:if="{{keyVisible && !saving && !testing}}" class="field" id="settings-key" type="text" password="{{true}}" maxlength="4096" aria-label="API 密钥" placeholder="{{keyReentryRequired ? '重新输入 API 密钥' : (hasKey ? '已配置，留空沿用' : '输入 API 密钥')}}" bindinput="onKeyInput" />
-      <text class="subtle settings-help">密钥由后端保存，不会在页面回显。</text>
+      <view wx:else class="field key-hidden">密钥已隐藏</view>
+      <text class="subtle settings-help">密钥由后端加密保存，页面不会回显。</text>
     </view>
 
     <view class="settings-actions">
@@ -47,10 +48,12 @@
         <text>测试连接</text>
       </button>
     </view>
-    <button wx:if="{{hasKey && !dirty}}" class="action-button secondary clear-key" bindtap="confirmClearKey" disabled="{{saving || testing}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+    <view wx:if="{{status}}" class="state settings-status" id="settings-status">{{status}}</view>
+    <text wx:elif="{{dirty}}" class="subtle settings-help">有未保存的更改，保存后才能测试。</text>
+    <button wx:if="{{hasKey && !dirty}}" class="action-button quiet-link danger clear-key" bindtap="confirmClearKey" disabled="{{saving || testing}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
       <image class="action-icon" src="/assets/actions/key-off.png" mode="aspectFit" aria-hidden="true" />
       <text>移除已保存密钥</text>
     </button>
-    <view wx:if="{{status}}" class="state settings-status" id="settings-status">{{status}}</view>
   </view>
+  <view class="privacy subtle">提问时，问题和相关原文片段会发送给所选服务商。请确认你有权使用这些资料。</view>
 </view>

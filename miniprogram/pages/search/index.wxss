@@ -1,22 +1,11 @@
-.query-card { padding: 20rpx; }
-.query {
-  box-sizing: border-box;
-  width: 100%;
-  height: 85rpx;
-  padding: 16rpx 19rpx;
-  border: 1rpx solid #b7cdd6;
-  border-radius: 13rpx;
-  background: #f5f9fa;
-  font-size: 31rpx;
-}
-.query-submit { margin-top: 19rpx; }
-.results { margin-top: 37rpx; }
-.search-context { margin-bottom: 14rpx; }
-.result-query { display: block; overflow-wrap: anywhere; }
-.search-result { margin-bottom: 17rpx; padding: 20rpx 24rpx; }
-.result-hover { background: #eaf5f3; }
+.query-card { display: flex; gap: 14rpx; }
+.filter-box { flex: 1; min-width: 0; margin: 0; }
+.query-submit { flex: none; min-width: 156rpx; }
+.suggestions button { min-height: 72rpx; font-size: 25rpx; font-weight: 550; }
+.results { margin-top: 36rpx; }
+.search-result { margin-bottom: 18rpx; padding: 24rpx 26rpx; }
 .result-title-row { display: flex; align-items: baseline; gap: 14rpx; }
-.result-title { flex: 1; min-width: 0; font-size: 29rpx; font-weight: 700; overflow-wrap: anywhere; }
-.result-page { flex: none; color: #0b6270; font-size: 24rpx; }
-.excerpt { display: block; margin-top: 13rpx; color: #415d71; overflow-wrap: anywhere; }
-.result-link { display: block; margin-top: 13rpx; color: #0b6270; font-size: 24rpx; font-weight: 650; }
+.result-title { flex: 1; min-width: 0; font-size: 30rpx; font-weight: 650; }
+.result-page { flex: none; color: var(--brand); font-size: 25rpx; }
+.excerpt { display: block; margin-top: 14rpx; color: var(--copy); line-height: 1.7; }
+.result-link { display: block; margin-top: 15rpx; color: var(--brand); font-size: 25rpx; font-weight: 600; }

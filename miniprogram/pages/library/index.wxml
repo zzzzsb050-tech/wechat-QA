@@ -1,49 +1,63 @@
 <view class="screen">
-  <view class="intro">
-    <text class="heading">我的资料</text>
-    <text class="subtle">从微信文件中选择你要查阅的课程资料。</text>
-  </view>
-  <view class="card import-card">
-    <text class="subtle import-help">文件会上传到当前资料服务。支持 PDF（含文本层）、DOCX、PPTX、TXT、MD、CSV，单份最多 50 MB。</text>
+  <view class="intro library-head">
+    <view>
+      <text class="heading">课程资料库</text>
+      <text class="subtle" wx:if="{{!error && totalSize}}">{{documents.length}} / 30 份 · {{totalSize}} / 250 MB</text>
+      <text class="subtle" wx:else>从微信会话导入</text>
+    </view>
     <button class="action-button primary" id="library-upload" bindtap="chooseFiles" loading="{{uploading}}" disabled="{{choosing || uploading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
       <image wx:if="{{!uploading}}" class="action-icon" src="/assets/actions/upload-light.png" mode="aspectFit" aria-hidden="true" />
-      <text>{{uploading ? '正在导入资料' : '选择并上传资料'}}</text>
+      <text>{{uploading ? '导入中' : choosing ? '选择中' : '导入资料'}}</text>
     </button>
-    <view wx:if="{{uploadError}}" class="state state-error">{{uploadError}}</view>
-    <view id="upload-progress">
-      <view wx:for="{{uploads}}" wx:key="key" class="upload-item">
+  </view>
+  <text class="subtle import-help">每次可选 5 份，单份最多 50 MB。支持文字版 PDF（最多 200 页）、DOCX、PPTX、TXT、MD、CSV。文件将上传至当前资料服务。</text>
+  <view wx:if="{{uploadError}}" class="state state-error">{{uploadError}}</view>
+  <view id="upload-progress" class="card {{showUploads ? 'upload-panel' : ''}}">
+    <view wx:if="{{showUploads}}" class="upload-heading">
+      <text class="eyebrow">{{uploading ? '正在导入' : '导入结果'}}</text>
+      <button class="action-button quiet-link" bindtap="dismissUploads" wx:if="{{!uploading}}" aria-label="收起导入结果" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /><text>收起</text></button>
+    </view>
+    <view wx:for="{{uploads}}" wx:key="key" class="upload-item">
+      <view class="upload-line">
         <text class="file-name">{{item.name}}</text>
         <text class="upload-status {{item.failed ? 'upload-failed' : ''}}">{{item.status}}</text>
-        <progress wx:if="{{!item.failed && !item.success}}" percent="{{item.percent}}" activeColor="#0b6270" backgroundColor="#dfebef" stroke-width="3" show-info />
       </view>
+      <progress wx:if="{{!item.failed && !item.success}}" percent="{{item.percent}}" activeColor="#1556d6" backgroundColor="#e7f0ff" stroke-width="3" show-info />
     </view>
   </view>
-
-  <view class="section-row documents-heading">
-    <text class="section-title">已导入</text>
-    <text class="subtle">{{documents.length}} 份</text>
+  <view wx:if="{{documents.length}}" class="filter-box">
+    <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
+    <input id="library-filter" maxlength="128" value="{{filter}}" bindinput="onFilter" aria-label="筛选资料" placeholder="按文件名或格式筛选" confirm-type="done" />
+    <block wx:if="{{filter}}"><button class="action-button clear quiet-link" bindtap="clearFilter" aria-label="清空" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /></button></block>
   </view>
   <view wx:if="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="action-button secondary" bindtap="loadDocuments" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-      <text>重新读取资料</text>
-    </button>
+    <button class="action-button secondary" bindtap="loadDocuments" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重新读取资料</text></button>
   </view>
-  <view wx:elif="{{loading && !documents.length}}" class="state">正在读取资料…</view>
-  <view wx:elif="{{!documents.length}}" class="state">导入第一份资料后，就可以检索原文和提问。</view>
-  <view wx:else class="card documents-list">
-    <view wx:for="{{documents}}" wx:key="id" class="page-row library-document" data-id="{{item.id}}" bindtap="openDocument" hover-class="library-hover">
-      <view class="type-label">{{item.kind}}</view>
-      <view class="document-copy">
-        <text class="file-name">{{item.name}}</text>
-        <text class="subtle">{{item.chunk_count}} 段 · {{item.size}}</text>
-      </view>
-      <text class="chevron" aria-hidden="true">›</text>
+  <view wx:elif="{{loading && !documents.length}}" class="state skeleton">正在读取资料…</view>
+  <view wx:elif="{{!documents.length}}" class="card blank">
+    <text class="blank-title">还没有课件</text>
+    <text class="subtle">点右上角「导入资料」，从微信会话选择文件。导入后可以提问，也可以直接查找原文。</text>
+  </view>
+  <view wx:elif="{{!visibleDocuments.length}}" class="card blank">
+    <text class="blank-title">没有匹配的资料</text>
+    <button class="action-button soft" bindtap="clearFilter" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>查看全部资料</text></button>
+  </view>
+  <block wx:else>
+    <view class="section-row">
+      <text class="section-title">{{filter ? '找到 ' + visibleDocuments.length + ' 份' : '已导入'}}</text>
+      <button class="action-button quiet-link library-ask" bindtap="openAsk" disabled="{{uploading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/message.png" mode="aspectFit" aria-hidden="true" /><text>问全部资料</text></button>
     </view>
-  </view>
-  <button wx:if="{{documents.length}}" class="action-button secondary library-ask" bindtap="openAsk" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-    <image class="action-icon" src="/assets/actions/message.png" mode="aspectFit" aria-hidden="true" />
-    <text>向资料提问</text>
-  </button>
+    <view class="card documents-list">
+      <view wx:for="{{visibleDocuments}}" wx:key="id" class="page-row library-document" data-id="{{item.id}}" bindtap="openDocument" hover-class="row-pressed" aria-role="button" aria-label="查看{{item.name}}的索引">
+        <view class="file-tag">{{item.kind}}</view>
+        <view class="row-body">
+          <text class="file-name row-title">{{item.name}}</text>
+          <text class="subtle">{{item.chunk_count}} 段 · {{item.size}}</text>
+        </view>
+        <button class="action-button soft ask-file" catchtap="openAsk" data-id="{{item.id}}" aria-label="向{{item.name}}提问" disabled="{{uploading}}" hover-stop-propagation="{{true}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">提问</button>
+      </view>
+    </view>
+    <text class="subtle footer-hint">点文件名浏览原文、重命名或删除资料。</text>
+  </block>
 </view>

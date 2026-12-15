@@ -1,4 +1,4 @@
-.evidence-title { font-size: 39rpx; }
-.citation-number { display: inline-block; margin-bottom: 8rpx; color: #0b6270; font-size: 28rpx; font-weight: 700; }
-.evidence-paper { border-left: 7rpx solid #6bb8b3; }
-.evidence-details { width: 100%; margin-top: 19rpx; }
+.evidence-intro { margin-bottom: 16rpx; }
+.evidence-paper { margin-top: 16rpx; }
+.page-hint { display: block; margin: 12rpx 2rpx; font-size: 24rpx; line-height: 1.5; }
+.to-favorites { width: 100%; margin-top: 16rpx; }

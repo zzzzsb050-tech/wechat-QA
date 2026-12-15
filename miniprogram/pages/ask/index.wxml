@@ -1,63 +1,84 @@
 <view class="chat-page {{keyboardHeight ? 'chat-keyboard-open' : ''}}" style="padding-bottom: {{keyboardHeight}}px">
   <view class="chat-tools">
-    <button class="chat-tool action-button" id="chat-library" bindtap="openLibrary" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/folder.png" mode="aspectFit" aria-hidden="true" />
-      <text>我的资料</text>
-    </button>
-    <button class="chat-tool action-button" id="chat-samples" bindtap="openSamples" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/books.png" mode="aspectFit" aria-hidden="true" />
-      <text>样例资料</text>
-    </button>
-    <button class="chat-tool action-button" id="chat-settings" bindtap="openSettings" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/settings.png" mode="aspectFit" aria-hidden="true" />
-      <text>模型设置</text>
+    <button class="action-button chat-tool" bindtap="openLibrary" id="chat-library" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/folder.png" mode="aspectFit" aria-hidden="true" /><text>我的资料</text></button>
+    <button class="action-button chat-tool" bindtap="openSamples" id="chat-samples" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/books.png" mode="aspectFit" aria-hidden="true" /><text>样例资料</text></button>
+    <button class="action-button chat-tool" bindtap="openSettings" id="chat-settings" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/settings.png" mode="aspectFit" aria-hidden="true" /><text>模型设置</text></button>
+    <button class="action-button chat-tool" id="chat-profile" bindtap="openProfile" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
+      <view class="person-symbol" aria-hidden="true"></view><text>个人中心</text>
     </button>
   </view>
   <view wx:if="{{hasOlderTurns}}" class="chat-history-tools">
-    <button wx:if="{{archiveStart !== 0}}" class="chat-text-button action-button" id="chat-history-previous" bindtap="showEarlierTurns" disabled="{{!!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/history.png" mode="aspectFit" aria-hidden="true" />
-      <text>查看更早对话</text>
-    </button>
-    <button wx:if="{{archiveStart >= 0}}" class="chat-text-button action-button" id="chat-history-latest" bindtap="showLatestTurns" disabled="{{!!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/latest.png" mode="aspectFit" aria-hidden="true" />
-      <text>回到最新对话</text>
-    </button>
+    <button class="action-button quiet-link" bindtap="showEarlierTurns" wx:if="{{archiveStart !== 0}}" id="chat-history-previous" disabled="{{!!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/history.png" mode="aspectFit" aria-hidden="true" /><text>查看更早对话</text></button>
+    <button class="action-button quiet-link" bindtap="showLatestTurns" wx:if="{{archiveStart >= 0}}" id="chat-history-latest" disabled="{{!!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/latest.png" mode="aspectFit" aria-hidden="true" /><text>回到最新对话</text></button>
   </view>
-
+  <view wx:if="{{setupError}}" class="chat-notice chat-warning" id="chat-setup-error">
+    <text>{{setupError}}</text>
+    <view class="chat-notice-actions">
+      <button class="action-button quiet-link" bindtap="loadScope" id="chat-load-retry" disabled="{{resettingWorkspace || setupLoading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重新读取</text></button>
+      <button class="action-button quiet-link" bindtap="confirmResetWorkspace" wx:if="{{setupAuthError}}" id="chat-reset-workspace" disabled="{{resettingWorkspace || !!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/add-folder.png" mode="aspectFit" aria-hidden="true" /><text>创建新资料空间</text></button>
+    </view>
+  </view>
   <scroll-view class="chat-scroll" id="chat-scroll" scroll-y="{{true}}" scroll-with-animation="{{true}}" scroll-into-view="{{scrollTarget}}">
     <view class="chat-flow">
       <view wx:if="{{!turns.length}}" class="chat-welcome">
-        <text class="chat-heading">想从课件里找什么？</text>
-        <text class="chat-kicker">问定义、做法或条件，点出处核对原文。</text>
-      </view>
-
-      <view wx:if="{{setupError}}" class="chat-notice chat-warning" id="chat-setup-error">
-        <text>{{setupError}}</text>
-        <view class="chat-notice-actions">
-          <button class="chat-text-button action-button" id="chat-load-retry" bindtap="loadScope" disabled="{{resettingWorkspace}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-            <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-            <text>重新读取</text>
-          </button>
-          <button wx:if="{{setupAuthError}}" class="chat-text-button action-button" id="chat-reset-workspace" bindtap="confirmResetWorkspace" disabled="{{resettingWorkspace || !!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-            <image class="action-icon" src="/assets/actions/add-folder.png" mode="aspectFit" aria-hidden="true" />
-            <text>创建新资料空间</text>
-          </button>
+        <view class="welcome-hero">
+          <view class="hero-copy">
+            <text class="eyebrow">{{scopeId && !scopeMissing ? '单份资料' : ready && scopes.length > 1 ? '资料库 · ' + (scopes.length - 1) + ' 份资料' : '课件检索与问答'}}</text>
+            <view class="chat-heading">
+              <text>{{scopeId && !scopeMissing ? '这份资料里' : '想从课件里'}}</text>
+              <text class="hero-accent">{{scopeId && !scopeMissing ? '想问什么？' : '找什么？'}}</text>
+            </view>
+          </view>
+          <view class="books-art" aria-hidden="true">
+            <view class="art-glow"></view>
+            <view class="book back"></view>
+            <view class="book front"><view class="rule"></view><view class="ribbon"></view></view>
+            <view class="lens"></view>
+          </view>
         </view>
-      </view>
-      <view wx:elif="{{setupLoading && !ready}}" class="chat-notice">正在读取资料…</view>
-      <view wx:elif="{{ready && scopes.length < 2}}" class="chat-notice">
-        <text>先导入自己的课程资料。</text>
-        <button class="chat-text-button action-button" id="chat-needs-docs" bindtap="openLibrary" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-          <image class="action-icon" src="/assets/actions/add-folder.png" mode="aspectFit" aria-hidden="true" />
-          <text>导入资料</text>
-        </button>
-      </view>
-      <view wx:elif="{{ready && modelReady && !hasKey}}" class="chat-notice">
-        <text>配置模型后可提问。搜原文可直接使用。</text>
-        <button class="chat-text-button action-button" id="chat-needs-key" bindtap="openSettings" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-          <image class="action-icon" src="/assets/actions/settings.png" mode="aspectFit" aria-hidden="true" />
-          <text>配置模型</text>
-        </button>
+        <view wx:if="{{setupLoading && !ready}}" class="state skeleton">正在读取资料…</view>
+        <view wx:elif="{{ready && scopes.length < 2}}" class="card first-use">
+          <text class="section-title">从第一份课件开始</text>
+          <text class="subtle">导入后就能搜原文，无需配置模型。还没有文件？可以先试试样例。</text>
+          <button class="action-button primary" bindtap="openLibrary" id="chat-needs-docs" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/upload-light.png" mode="aspectFit" aria-hidden="true" /><text>导入课程资料</text></button>
+          <button class="action-button quiet-link" bindtap="openSampleSearch" id="quick-sample" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" /><text>试搜样例原文</text></button>
+        </view>
+        <view wx:elif="{{ready}}">
+          <view class="section-row">
+            <text class="section-title">{{scopeId ? '当前范围' : '选一份资料'}}</text>
+            <button class="action-button quiet-link" bindtap="selectAll" wx:if="{{scopeId}}" id="all-docs" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>改用全部资料</text></button>
+            <button class="action-button quiet-link" bindtap="openLibrary" wx:else hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/arrow-right.png" mode="aspectFit" aria-hidden="true" /><text>管理资料</text></button>
+          </view>
+          <view wx:if="{{scopeMissing}}" class="state state-error">这份资料已不可用，请切换范围。</view>
+          <view wx:else class="card recent">
+            <view wx:for="{{scopeId ? [scopes[scopeIndex]] : recentDocuments}}" wx:key="id" class="page-row recent-item"
+              data-id="{{item.id}}" bindtap="selectRecent" hover-class="row-pressed" aria-role="button" aria-label="选中 {{item.name}} 并输入">
+              <view class="file-tag">{{item.kind}}</view>
+              <view class="row-body">
+                <text class="row-title">{{item.name}}</text>
+                <text class="subtle">{{item.chunks}} 段原文</text>
+              </view>
+              <image class="action-icon" src="/assets/actions/message.png" mode="aspectFit" aria-hidden="true" />
+            </view>
+          </view>
+          <view wx:if="{{resume}}" class="resume-row">
+            <view id="chat-resume" class="resume-link" aria-role="button" bindtap="continueReading" hover-class="row-pressed">
+              <image class="action-icon" src="/assets/actions/history.png" mode="aspectFit" aria-hidden="true" />
+              <view class="resume-label">
+                <text>继续阅读 · {{resume.locator}}</text>
+                <text class="resume-name">{{resume.name}}</text>
+              </view>
+            </view>
+            <button id="chat-clear-resume" class="action-button quiet-link" aria-label="清除最近阅读位置" bindtap="discardPosition" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /></button>
+          </view>
+          <button class="action-button soft browse-scope" wx:if="{{scopeId && !scopeMissing}}" id="chat-browse-scope" bindtap="browseScope" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/document.png" mode="aspectFit" aria-hidden="true" /><text>浏览这份资料的原文</text></button>
+          <view wx:if="{{modelReady && !hasKey}}" class="chat-notice">
+            <text>可直接搜原文，提问需配置模型。</text>
+            <button class="action-button quiet-link" bindtap="openSettings" id="chat-needs-key" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/settings.png" mode="aspectFit" aria-hidden="true" /><text>配置模型</text></button>
+          </view>
+          <text wx:elif="{{hasKey && !resume}}" class="chat-kicker">搜原文可定位关键词，提问可获得带出处的回答。</text>
+        </view>
+        <view wx:elif="{{setupError}}" class="state">资料暂时无法读取，仍可从个人中心查看本机的样例收藏。</view>
       </view>
 
       <view wx:for="{{turns}}" wx:for-item="turn" wx:key="id" class="chat-turn" id="chat-turn-{{turn.id}}">
@@ -65,19 +86,15 @@
           <text class="chat-question-text" selectable="true">{{turn.question}}</text>
           <text class="chat-question-scope">{{turn.action === 'ask' ? '提问' : '搜原文'}} · {{turn.scopeName}}</text>
         </view>
-        <view class="chat-reply">
-          <view wx:if="{{turn.status === 'pending'}}" class="chat-reply-note chat-pending" role="status">
+        <view class="chat-reply" id="chat-reply-{{turn.id}}">
+          <view wx:if="{{turn.status === 'pending'}}" class="chat-reply-note skeleton chat-pending" role="status">
             <text>{{turn.action === 'ask' ? '正在查找出处并回答…' : '正在检索资料…'}}</text>
           </view>
-          <view wx:elif="{{turn.status === 'error'}}" class="chat-reply-note chat-warning">
-            <text>{{turn.error}}</text>
-            <button class="chat-text-button retry-turn action-button" data-turn="{{turn.id}}" bindtap="retryTurn" disabled="{{!!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-              <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-              <text>重试这一条</text>
-            </button>
-          </view>
           <view wx:elif="{{turn.status === 'answered'}}" class="answer-card" id="ask-answer-{{turn.id}}">
-            <text class="answer-label">AI 回答</text>
+            <view class="answer-top">
+              <text class="answer-label">AI 回答</text>
+              <button class="action-button quiet-link" bindtap="copyAnswer" data-turn="{{turn.id}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>复制回答和出处</text></button>
+            </view>
             <view class="answer-text">
               <block wx:for="{{turn.answerParts}}" wx:key="key">
                 <text wx:if="{{item.number}}" class="answer-citation" aria-label="打开出处 {{item.number}}" bindtap="openCitation" data-turn="{{turn.id}}" data-number="{{item.number}}">{{item.value}}</text>
@@ -85,18 +102,22 @@
               </block>
             </view>
           </view>
-          <view wx:elif="{{turn.status === 'no_evidence'}}" class="chat-reply-note">没有找到可核对的原文。试试更换关键词或扩大资料范围。</view>
-          <view wx:elif="{{turn.status === 'uncited'}}" class="chat-reply-note">本次没有生成带出处的回答。可以用「搜原文」找相应片段。</view>
-
+          <view wx:elif="{{turn.status !== 'found'}}" class="chat-reply-note {{turn.status === 'error' ? 'chat-warning' : ''}}">
+            <text>{{turn.status === 'error' ? turn.error : turn.status === 'uncited' ? '回答缺少可核对的出处，请直接查阅原文。' : '没有找到相关原文。试试更短的关键词。'}}</text>
+            <view class="chat-notice-actions">
+              <button class="action-button quiet-link retry-turn" bindtap="retryTurn" wx:if="{{turn.status === 'error'}}" data-turn="{{turn.id}}" disabled="{{!!pendingTurnId}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重试这一条</text></button>
+              <button class="action-button quiet-link fallback-search" bindtap="searchInstead" wx:if="{{archiveStart < 0 && (turn.action === 'ask' || (turn.scopeId && turn.status === 'no_evidence'))}}" data-turn="{{turn.id}}" disabled="{{!!pendingTurnId || !ready}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" /><text>{{turn.action === 'ask' ? '改搜原文' : '搜全部资料'}}</text></button>
+            </view>
+          </view>
           <view wx:if="{{turn.citations.length}}" class="citation-list">
-            <text class="citation-heading">出处</text>
-            <view wx:for="{{turn.citations}}" wx:key="id" class="citation-card" bindtap="openCitation" data-turn="{{turn.id}}" data-number="{{item.number}}" hover-class="citation-hover">
+            <text class="citation-heading">{{turn.action === 'ask' ? '回答出处' : '相关原文'}} · {{turn.citations.length}} 条</text>
+            <view wx:for="{{turn.citations}}" wx:key="id" class="citation-card card" aria-role="button" bindtap="openCitation" data-turn="{{turn.id}}" data-number="{{item.number}}" hover-class="row-pressed">
               <view class="citation-top">
                 <text class="citation-tab">[{{item.number}}]</text>
                 <text class="citation-name">{{item.document_name}}</text>
                 <text class="citation-locator">{{item.locator}}</text>
               </view>
-              <text class="citation-sample">{{item.preview}}</text>
+              <text class="citation-sample">{{item.preview.before}}<text class="match">{{item.preview.match}}</text>{{item.preview.after}}</text>
             </view>
           </view>
         </view>
@@ -105,27 +126,24 @@
     </view>
   </scroll-view>
 
-  <view class="chat-composer-wrap">
+  <view wx:if="{{archiveStart < 0}}" class="chat-composer-wrap">
+    <view wx:if="{{scopeMissing || composerError}}" class="composer-error" id="ask-error">
+      <text>{{composerError || '资料已不可用，请切换范围。'}}</text>
+      <button class="action-button quiet-link" bindtap="selectAll" wx:if="{{scopeMissing}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>切换到全部</text></button>
+      <button class="action-button quiet-link" bindtap="openLibrary" wx:elif="{{ready && scopes.length < 2}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>导入资料</text></button>
+      <button class="action-button quiet-link" bindtap="openSettings" wx:elif="{{modelReady && !hasKey}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>模型设置</text></button>
+    </view>
     <view class="chat-composer" id="chat-composer">
-      <textarea class="question-field" id="ask-question" aria-label="问题或检索词" maxlength="500" value="{{question}}" bindinput="onQuestionInput" bindblur="onComposerBlur" bindkeyboardheightchange="onKeyboardHeightChange" confirm-type="send" bindconfirm="onAsk" adjust-position="{{false}}" disable-default-padding="{{true}}" placeholder="输入问题或检索词…" disabled="{{archiveStart >= 0}}" />
+      <textarea class="question-field" id="ask-question" aria-label="问题或检索词" maxlength="500" value="{{question}}" focus="{{focused}}" bindinput="onQuestionInput" bindblur="onComposerBlur" bindkeyboardheightchange="onKeyboardHeightChange" confirm-type="{{hasKey ? 'send' : 'search'}}" bindconfirm="onConfirm" adjust-position="{{false}}" disable-default-padding="{{true}}" placeholder="{{pendingTurnId ? '可以先写下一个问题' : '输入问题或检索词…'}}" />
+      <text wx:if="{{question.length >= 450}}" class="count">{{question.length}} / 500</text>
       <view class="composer-actions">
-        <picker id="ask-scope" class="scope-picker" aria-label="资料范围" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{!ready || archiveStart >= 0}}" bindchange="onScopeChange">
-          <view class="scope-button">
-            <text class="scope-label">{{scopeName}}</text>
-            <text class="scope-arrow" aria-hidden="true">⌄</text>
-          </view>
+        <picker id="ask-scope" class="scope-picker" aria-label="选择资料范围，当前{{scopeName}}" mode="selector" range="{{scopes}}" range-key="name" value="{{scopeIndex}}" disabled="{{!ready}}" bindchange="onScopeChange">
+          <view class="scope-button"><text class="scope-label">{{scopeName}}</text><view class="scope-arrow" aria-hidden="true"></view></view>
         </picker>
-        <button class="composer-search action-button" id="ask-search" bindtap="onSearch" disabled="{{!!pendingTurnId || !ready || !question || archiveStart >= 0}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-          <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
-          <text>搜原文</text>
-        </button>
-        <button class="composer-send action-button" id="ask-submit" bindtap="onAsk" disabled="{{!!pendingTurnId || !ready || !modelReady || !question || archiveStart >= 0}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-          <image class="action-icon" src="/assets/actions/send-light.png" mode="aspectFit" aria-hidden="true" />
-          <text>提问</text>
-        </button>
+        <button class="action-button composer-search soft" bindtap="onSearch" id="ask-search" disabled="{{!!pendingTurnId || !ready}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" /><text>搜原文</text></button>
+        <button class="action-button composer-send primary" bindtap="onAsk" id="ask-submit" disabled="{{!!pendingTurnId || !ready || !modelReady}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/send-light.png" mode="aspectFit" aria-hidden="true" /><text>提问</text></button>
       </view>
     </view>
-    <text wx:if="{{composerError}}" class="composer-error" id="ask-error">{{composerError}}</text>
-    <text class="composer-privacy">提问会将问题和相关原文片段发送至已配置的模型。</text>
+    <text class="composer-privacy">{{hasKey ? '提问会将问题和相关片段发送给已配置的模型' : '搜原文无需模型，提问需先配置模型'}}</text>
   </view>
 </view>

@@ -1,30 +1,70 @@
 <view class="screen">
-  <view wx:if="{{loading}}" class="state">正在读取资料…</view>
+  <view wx:if="{{loading}}" class="state skeleton">正在读取资料…</view>
   <view wx:if="{{error}}" class="state state-error document-error">
     <text>{{error}}</text>
-    <button class="action-button secondary" bindtap="loadDocument" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-      <text>重新读取</text>
-    </button>
+    <button class="action-button secondary" bindtap="loadDocument" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重新读取</text></button>
   </view>
   <view wx:if="{{record}}">
-    <view class="intro">
-      <text class="heading document-title">{{record.name}}</text>
-      <text class="subtle">{{record.kind}} · {{record.size}} · 共 {{record.chunk_count}} 段可检索原文</text>
+    <view wx:if="{{pendingDelete}}" class="card delete-box">
+      <text class="eyebrow danger">确定删除这份资料吗？</text>
+      <text class="heading reader-title">{{record.name}}</text>
+      <text class="subtle">资料库中的文件、索引和本机相关收藏与备注将一并删除，无法撤销。原始文件不受影响。</text>
+      <view class="pair">
+        <button class="action-button secondary" bindtap="keepDocument" id="document-keep" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>取消</text></button>
+        <button class="action-button delete-confirm" bindtap="removeDocument" id="document-confirm" loading="{{deleting}}" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>{{deleting ? '正在删除' : '确认删除'}}</text></button>
+      </view>
     </view>
-    <button class="action-button primary document-ask" id="document-ask" bindtap="askDocument" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/message-light.png" mode="aspectFit" aria-hidden="true" />
-      <text>就这份资料提问</text>
-    </button>
-    <view class="section-row excerpt-heading"><text class="section-title">原文索引</text></view>
-    <view wx:if="{{!chunks.length}}" class="state">这份资料没有可读取的正文。</view>
-    <view wx:for="{{chunks}}" wx:key="id" class="card excerpt-entry" bindtap="openExcerpt" data-id="{{item.id}}" hover-class="excerpt-hover">
-      <text class="excerpt-locator">{{item.locator}}</text>
-      <text class="excerpt-preview">{{item.preview}}</text>
+    <view wx:elif="{{!editing}}" class="intro">
+      <view class="section-row file-actions">
+        <text class="eyebrow">{{record.kind}} · {{record.size}}</text>
+        <button class="action-button quiet-link" bindtap="editName" id="document-rename" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/edit.png" mode="aspectFit" aria-hidden="true" /><text>重命名</text></button>
+        <button class="action-button quiet-link danger document-delete" bindtap="confirmDelete" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/trash.png" mode="aspectFit" aria-hidden="true" /><text>{{deleting ? '删除中' : '删除'}}</text></button>
+      </view>
+      <text class="heading reader-title document-title">{{record.name}}</text>
+      <text class="subtle">共 {{record.chunk_count}} 段可检索原文</text>
     </view>
-    <button class="action-button secondary document-delete" bindtap="confirmDelete" loading="{{deleting}}" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image wx:if="{{!deleting}}" class="action-icon" src="/assets/actions/trash.png" mode="aspectFit" aria-hidden="true" />
-      <text>删除资料</text>
-    </button>
+    <view wx:else class="card rename-box">
+      <text class="field-label">资料名称</text>
+      <input class="field" id="document-name" aria-label="资料名称" maxlength="128" value="{{nameDraft}}" bindinput="onNameInput" bindconfirm="saveName" confirm-type="done" disabled="{{saving}}" />
+      <text class="subtle">只更改资料库中的显示名称，原文件不受影响。</text>
+      <view wx:if="{{nameError}}" class="state state-error">{{nameError}}</view>
+      <view class="pair">
+        <button class="action-button secondary" bindtap="cancelRename" disabled="{{saving}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>取消</text></button>
+        <button class="action-button primary" bindtap="saveName" id="document-save" loading="{{saving}}" disabled="{{saving}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>保存名称</text></button>
+      </view>
+    </view>
+    <block wx:if="{{!pendingDelete}}">
+    <button class="action-button primary document-ask" bindtap="askDocument" wx:if="{{!editing}}" id="document-ask" disabled="{{deleting}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/message-light.png" mode="aspectFit" aria-hidden="true" /><text>就这份资料提问</text></button>
+    <view class="section-row excerpt-heading">
+      <text class="section-title">原文索引</text>
+      <text class="subtle">{{filter ? '匹配 ' + matchCount + ' 段' : '点选片段查看全文'}}</text>
+    </view>
+    <view class="filter-box">
+      <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
+      <input id="chunk-filter" value="{{filter}}" maxlength="100" aria-label="查找原文" placeholder="在文内查找关键词或页码" bindinput="onFilter" confirm-type="done" />
+      <block wx:if="{{filter}}"><button class="action-button clear quiet-link" bindtap="clearFilter" aria-label="清空" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /></button></block>
+    </view>
+    <view wx:if="{{!chunks.length}}" class="card blank">
+      <text class="blank-title">{{filter ? '没有匹配的段落' : '这份资料没有可读取的正文'}}</text>
+      <button class="action-button soft" bindtap="clearFilter" wx:if="{{filter}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>清空筛选</text></button>
+    </view>
+    <view wx:if="{{ranges.length > 1}}" class="index-controls">
+      <button class="action-button quiet-link" bindtap="changeIndex" data-delta="-1" disabled="{{pageIndex === 0}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/arrow-left.png" mode="aspectFit" aria-hidden="true" /><text>上页</text></button>
+      <picker mode="selector" id="index-jump" value="{{pageIndex}}" range="{{ranges}}" bindchange="changeIndex" aria-label="选择段落范围">
+        <view class="jump">{{ranges[pageIndex]}} ﹀</view>
+      </picker>
+      <button class="action-button quiet-link" bindtap="changeIndex" id="index-next" data-delta="1" disabled="{{pageIndex + 1 >= ranges.length}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/arrow-right.png" mode="aspectFit" aria-hidden="true" /><text>下页</text></button>
+    </view>
+    <view class="card">
+      <view wx:for="{{chunks}}" wx:key="id" class="excerpt-entry {{currentChunk === item.id ? 'located' : ''}}" bindtap="openExcerpt" data-id="{{item.id}}" hover-class="row-pressed" aria-role="button">
+        <view class="excerpt-locator">
+          <text>{{item.locator}}{{currentChunk === item.id ? ' · 刚刚查看' : ''}}</text>
+          <text class="chevron" aria-hidden="true">›</text>
+        </view>
+        <text class="excerpt-preview">{{item.preview.before}}<text class="match">{{item.preview.match}}</text>{{item.preview.after}}</text>
+      </view>
+    </view>
+    <button class="action-button secondary next-page" bindtap="changeIndex" wx:if="{{pageIndex + 1 < ranges.length}}" data-delta="1" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/arrow-right.png" mode="aspectFit" aria-hidden="true" /><text>查看下一组原文</text></button>
+    </block>
   </view>
 </view>

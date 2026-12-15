@@ -9,13 +9,14 @@
     "pages/library/index",
     "pages/document/index",
     "pages/evidence/index",
-    "pages/settings/index"
+    "pages/settings/index",
+    "pages/profile/index"
   ],
   "window": {
-    "backgroundColor": "#F1F6F8",
-    "navigationBarBackgroundColor": "#F1F6F8",
+    "backgroundColor": "#F4F8FF",
+    "navigationBarBackgroundColor": "#FFFFFF",
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "课程资料检索"
+    "navigationBarTitleText": "课程资料问答"
   },
   "sitemapLocation": "sitemap.json"
 }

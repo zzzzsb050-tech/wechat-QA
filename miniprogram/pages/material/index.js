@@ -17,8 +17,7 @@ Page({
     this.setData({ loading: true, error: '' })
     try {
       const material = await getMaterial(this.materialId)
-      const visiblePageCount = Math.min(10, material.pageCount)
-      const pages = Array.from({ length: visiblePageCount }, (_, index) => ({ number: index + 1 }))
+      const pages = Array.from({ length: material.pageCount }, (_, index) => ({ number: index + 1 }))
       this.setData({ material, pages })
     } catch (error) {
       this.setData({ error: error.message })

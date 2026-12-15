@@ -1,0 +1,42 @@
+<view class="screen">
+  <view class="intro">
+    <text class="heading">我的学习空间</text>
+    <text class="subtle">管理这台设备上使用的资料、收藏和模型。</text>
+  </view>
+  <view class="card metrics">
+    <view><text class="metric">{{count === null ? '—' : count}}</text><text>课程资料</text></view>
+    <view><text class="metric">{{chunks === null ? '—' : chunks}}</text><text>原文片段</text></view>
+    <view><text class="metric">{{bookmarks === null || count === null ? '—' : bookmarks}}</text><text>收藏</text></view>
+  </view>
+  <view wx:if="{{loading}}" class="state skeleton">正在更新学习空间…</view>
+  <view wx:elif="{{error || favoriteError}}" class="state state-error">
+    <text>{{error || favoriteError}}</text>
+    <button class="action-button secondary" bindtap="refresh">重新读取</button>
+  </view>
+  <view class="card menu">
+    <view id="profile-favorites" class="page-row" data-page="favorites" bindtap="visit" hover-class="row-pressed" aria-role="button">
+      <image class="action-icon" src="/assets/actions/bookmark.png" aria-hidden="true" />
+      <view class="row-body"><text class="row-title">我的收藏</text><text class="subtle">查看出处，整理复习备注</text></view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+    <view class="page-row" data-page="library" bindtap="visit" hover-class="row-pressed" aria-role="button">
+      <image class="action-icon" src="/assets/actions/folder.png" aria-hidden="true" />
+      <view class="row-body"><text class="row-title">我的资料</text><text class="subtle">导入、重命名或删除文件</text></view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+    <view class="page-row" data-page="settings" bindtap="visit" hover-class="row-pressed" aria-role="button">
+      <image class="action-icon" src="/assets/actions/settings.png" aria-hidden="true" />
+      <view class="row-body"><text class="row-title">模型设置</text><text class="subtle">{{configured === null ? '查看连接设置' : configured ? model + ' · 已配置' : '尚未配置，仍可搜原文'}}</text></view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+    <view class="page-row" data-page="catalog" bindtap="visit" hover-class="row-pressed" aria-role="button">
+      <image class="action-icon" src="/assets/actions/books.png" aria-hidden="true" />
+      <view class="row-body"><text class="row-title">样例资料</text><text class="subtle">无需上传，试用检索和收藏</text></view>
+      <text class="chevron" aria-hidden="true">›</text>
+    </view>
+  </view>
+  <view class="privacy">
+    <text class="eyebrow">数据保存在何处</text>
+    <text class="subtle">资料原文和模型配置由后端保存。收藏、备注、最近一次阅读位置和资料空间凭证保存在本机。清理缓存可能失去访问权限。聊天记录只保留在本次会话中。</text>
+  </view>
+</view>

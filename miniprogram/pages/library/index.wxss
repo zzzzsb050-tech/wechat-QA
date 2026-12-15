@@ -1,15 +1,17 @@
-.import-card { padding: 22rpx; }
-.import-help { display: block; margin-bottom: 18rpx; }
-.upload-item { padding: 12rpx 0; border-top: 1rpx solid #d3e1e6; }
-.upload-item:first-child { margin-top: 18rpx; }
-.file-name { display: block; font-size: 28rpx; font-weight: 650; overflow-wrap: anywhere; }
-.upload-status { display: block; color: #0b6270; font-size: 23rpx; }
-.upload-failed { color: #77471e; }
-.upload-item progress { margin-top: 7rpx; }
-.documents-heading { margin-top: 33rpx; }
-.documents-list { overflow: hidden; }
-.library-document { min-height: 105rpx; }
-.library-hover { background: #eaf5f3; }
-.type-label { flex: none; margin-right: 15rpx; color: #0b6270; font-size: 22rpx; font-weight: 700; }
-.document-copy { flex: 1; min-width: 0; }
-.library-ask { width: 100%; margin-top: 17rpx; }
+.library-head { display: flex; gap: 14rpx; justify-content: space-between; align-items: center; margin-bottom: 18rpx; }
+.library-head button { flex: none; }
+.import-help { display: block; margin-bottom: 28rpx; line-height: 1.65; }
+.upload-panel { padding: 6rpx 24rpx 10rpx; margin: 18rpx 0 26rpx; }
+.upload-heading, .upload-line { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; }
+.upload-heading .eyebrow { margin: 0; }
+.upload-heading { min-height: 68rpx; }
+.upload-item { padding: 15rpx 0; border-top: 1rpx solid var(--line); }
+.upload-line { flex-wrap: wrap; gap: 6rpx 14rpx; }
+.file-name { display: block; font-size: 27rpx; font-weight: 600; overflow-wrap: anywhere; }
+.upload-status { display: block; color: var(--brand); font-size: 25rpx; }
+.upload-failed { color: var(--error); font-weight: 600; }
+.upload-item progress { margin-top: 10rpx; }
+.library-document { min-height: 122rpx; }
+.ask-file { flex: none; min-height: 72rpx; margin-left: 17rpx; padding: 10rpx 19rpx; font-size: 25rpx; border-radius: 16rpx; }
+.section-row { margin-bottom: 9rpx; }
+.footer-hint { display: block; margin: 20rpx 6rpx; }

@@ -1,24 +1,27 @@
 <view class="screen">
-  <view wx:if="{{loading}}" class="state">正在定位原文…</view>
+  <view wx:if="{{loading}}" class="state skeleton">正在定位原文…</view>
   <view wx:elif="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="action-button secondary" bindtap="loadEvidence" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-      <text>重新打开出处</text>
-    </button>
+    <button class="action-button secondary" bindtap="loadEvidence" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重新打开出处</text></button>
   </view>
   <view wx:elif="{{evidence}}">
     <view class="intro evidence-intro">
-      <text wx:if="{{number}}" class="citation-number">[{{number}}]</text>
-      <text class="heading evidence-title">{{evidence.document_name}}</text>
-      <text class="subtle">{{evidence.locator}}</text>
+      <text class="eyebrow">{{number ? '出处 [' + number + ']' : '资料原文'}}</text>
+      <text class="heading reader-title evidence-title">{{evidence.document_name}}</text>
+      <view class="reader-location">
+        <text class="subtle">{{evidence.locator}}</text>
+        <button class="action-button quiet-link" bindtap="toggleFavorite" id="evidence-favorite" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/bookmark.png" mode="aspectFit" aria-hidden="true" /><text>{{favorited ? '取消收藏' : '收藏原文'}}</text></button>
+      </view>
     </view>
+    <view wx:if="{{favoriteError}}" class="state state-error">{{favoriteError}}</view>
+    <text wx:if="{{showPageHint}}" class="subtle page-hint">此处展示提取的文字。公式或符号若显示异常，请对照原文件的{{evidence.locator}}。</text>
     <view class="card text-card evidence-paper">
       <text class="text-original" id="evidence-text" selectable="true">{{evidence.text}}</text>
     </view>
-    <button class="action-button secondary evidence-details" bindtap="openDocument" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/document.png" mode="aspectFit" aria-hidden="true" />
-      <text>查看资料索引</text>
-    </button>
+    <view class="pair">
+      <button class="action-button secondary evidence-details" bindtap="openDocument" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/document.png" mode="aspectFit" aria-hidden="true" /><text>资料索引</text></button>
+      <button class="action-button primary" bindtap="askDocument" id="evidence-ask" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/message-light.png" mode="aspectFit" aria-hidden="true" /><text>问这份资料</text></button>
+    </view>
+    <button class="action-button quiet-link to-favorites" bindtap="openFavorites" wx:if="{{favorited}}" id="evidence-marks" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/bookmark.png" mode="aspectFit" aria-hidden="true" /><text>查看收藏和备注</text></button>
   </view>
 </view>

@@ -1,47 +1,48 @@
 <view class="screen">
   <view class="intro">
-    <text class="heading">我的收藏</text>
-    <text class="subtle">收藏 {{items.length}} 页，保存在当前设备。</text>
+    <text class="heading">复习收藏</text>
+    <text class="subtle">{{items.length}} 条 · 备注保存在这台设备上</text>
   </view>
-  <view wx:if="{{error}}" class="state state-error favorite-error">
-    <text>{{error}}</text>
-    <button class="action-button secondary" bindtap="loadFavorites" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-      <text>重新读取收藏</text>
-    </button>
+  <view wx:if="{{items.length || filter}}" class="filter-box">
+    <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
+    <input id="favorites-filter" maxlength="128" value="{{filter}}" disabled="{{!!editingKey}}" bindinput="onFilter" aria-label="筛选收藏" placeholder="搜索资料名、位置或备注" confirm-type="done" />
+    <block wx:if="{{filter && !editingKey}}"><button class="action-button clear quiet-link" bindtap="clearFilter" aria-label="清空" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /></button></block>
   </view>
-  <view wx:if="{{!items.length && !error}}" class="state">暂无收藏。打开一页原文后，点「收藏此页」即可保存。</view>
-  <view wx:for="{{items}}" wx:key="key" class="card favorite-item">
-    <view class="favorite-link" bindtap="openSource" data-id="{{item.materialId}}" data-page="{{item.page}}">
-      <view>
+  <view wx:if="{{loading}}" class="state skeleton">正在核对个人资料…</view>
+  <view wx:if="{{error || unavailable}}" class="state state-error favorite-error">
+    <text>{{error || '暂时无法核对个人资料，仍可查看本机的样例收藏。'}}</text>
+    <button class="action-button secondary" bindtap="loadFavorites" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重新读取收藏</text></button>
+  </view>
+  <view wx:if="{{removed}}" class="undo">
+    <text>已移除《{{removed.title}}》{{removed.locator || '第 ' + removed.page + ' 页'}}</text>
+    <button class="action-button quiet-link" bindtap="undoRemove" id="favorites-undo" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>撤销</text></button>
+  </view>
+  <view wx:if="{{!visible.length && !error && !unavailable && !loading}}" class="card blank">
+    <text class="blank-title">{{items.length ? '没有匹配的收藏' : '还没有收藏'}}</text>
+    <text class="subtle">{{items.length ? '请换个关键词或清空筛选。' : '在资料原文或样例页点收藏，就能在这里添加备注。'}}</text>
+    <button class="action-button soft" bindtap="clearFilter" wx:if="{{items.length}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>清空筛选</text></button>
+    <button class="action-button soft" bindtap="openCatalog" wx:else hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/books.png" mode="aspectFit" aria-hidden="true" /><text>浏览样例</text></button>
+  </view>
+  <view wx:for="{{visible}}" wx:key="key" class="card favorite-item">
+    <view class="favorite-link" bindtap="openSource" data-key="{{item.key}}" data-id="{{item.materialId}}" data-page="{{item.page}}" hover-class="row-pressed" aria-role="button">
+      <view class="favorite-copy">
+        <text class="eyebrow">{{item.documentId ? '我的资料' : '样例资料'}} · {{item.locator || '第 ' + item.page + ' 页'}}</text>
         <text class="favorite-title">{{item.title}}</text>
-        <text class="subtle">第 {{item.page}} 页</text>
       </view>
       <text class="chevron" aria-hidden="true">›</text>
     </view>
     <view wx:if="{{editingKey === item.key}}" class="note-editor">
-      <textarea id="favorites-note" class="note-input" maxlength="160" placeholder="写下这一页要复习的内容" aria-label="收藏备注" value="{{note}}" bindinput="onNoteInput" />
-      <view class="favorite-actions">
-        <button class="action-button primary" id="favorites-save" bindtap="saveNote" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-          <image class="action-icon" src="/assets/actions/save-light.png" mode="aspectFit" aria-hidden="true" />
-          <text>保存备注</text>
-        </button>
-        <button class="action-button secondary" bindtap="cancelEdit" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-          <image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" />
-          <text>取消</text>
-        </button>
+      <textarea id="favorites-note" class="field note-input" maxlength="160" placeholder="写下要复习的内容" aria-label="收藏备注" value="{{note}}" bindinput="onNoteInput" focus="{{true}}" cursor-spacing="68" />
+      <text class="subtle note-count">{{note.length}} / 160</text>
+      <view class="pair favorite-actions">
+        <button class="action-button primary" bindtap="saveNote" id="favorites-save" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/save-light.png" mode="aspectFit" aria-hidden="true" /><text>保存备注</text></button>
+        <button class="action-button secondary" bindtap="cancelEdit" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /><text>取消</text></button>
       </view>
     </view>
-    <text wx:elif="{{item.note}}" class="favorite-note">{{item.note}}</text>
-    <view wx:if="{{editingKey !== item.key}}" class="favorite-actions">
-      <button class="action-button secondary favorites-edit" bindtap="editFavorite" data-key="{{item.key}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-        <image class="action-icon" src="/assets/actions/edit.png" mode="aspectFit" aria-hidden="true" />
-        <text>编辑备注</text>
-      </button>
-      <button class="action-button secondary favorites-delete" bindtap="deleteFavorite" data-key="{{item.key}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-        <image class="action-icon" src="/assets/actions/trash.png" mode="aspectFit" aria-hidden="true" />
-        <text>删除收藏</text>
-      </button>
+    <text wx:elif="{{item.note}}" class="favorite-note" selectable="true">{{item.note}}</text>
+    <view wx:if="{{!editingKey}}" class="favorite-actions">
+      <button class="action-button quiet-link favorites-edit" bindtap="editFavorite" data-key="{{item.key}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/edit.png" mode="aspectFit" aria-hidden="true" /><text>编辑备注</text></button>
+      <button class="action-button quiet-link danger favorites-delete" bindtap="deleteFavorite" data-key="{{item.key}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/trash.png" mode="aspectFit" aria-hidden="true" /><text>删除收藏</text></button>
     </view>
   </view>
 </view>

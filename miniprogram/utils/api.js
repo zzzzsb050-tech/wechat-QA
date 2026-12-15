@@ -24,8 +24,9 @@ function request(path, {
           reject(error)
         }
       },
-      fail() {
-        reject(new Error('连接服务失败，请检查网络或重试。'))
+      fail(reason) {
+        const timedOut = /timeout|timed out/i.test(reason?.errMsg || '')
+        reject(new Error(timedOut ? '请求超时，请检查网络后重试。' : '连接服务失败，请检查网络或重试。'))
       },
     })
   })

@@ -83,6 +83,7 @@ test('私人资料详情保留原文位置，删除操作请求当前文件后�
   assert.equal(detail.data.chunks[0].locator, '第 2 张')
   detail.openExcerpt(tap({ id: 'slide-2' }))
   assert.equal(sandbox.routes.at(-1), '/pages/evidence/index?id=slides&chunk=slide-2')
+  detail.confirmDelete()
   await detail.removeDocument()
   assert.equal(sandbox.requests.at(-1).method, 'DELETE')
   assert(sandbox.requests.at(-1).url.endsWith('/documents/slides'))
@@ -96,6 +97,8 @@ test('从引用页删除资料后跳过同一资料的详情与引用页', async
   })
   const detail = page('document')
   detail.documentId = 'slides'
+  detail.setData({ record: document })
+  detail.confirmDelete()
   const stack = [
     { route: 'pages/library/index' },
     { route: 'pages/document/index', documentId: 'slides' },

@@ -1,10 +1,12 @@
-.setting-notice { margin: 0 0 15rpx; }
-.settings-panel { padding: 22rpx; }
+.setting-notice { margin: 0 0 18rpx; }
+.settings-panel { padding: 26rpx; }
 .provider-picker { display: flex; align-items: center; justify-content: space-between; }
-.provider-picker .chevron { font-size: 32rpx; line-height: 1; }
-.settings-field { margin-top: 17rpx; }
-.settings-help { display: block; margin-top: 7rpx; overflow-wrap: anywhere; }
-.settings-actions { display: flex; gap: 13rpx; margin-top: 20rpx; }
-.settings-actions button { flex: 1; }
-.clear-key { width: 100%; margin-top: 13rpx; color: #8d3c2f; }
-.settings-status { border-color: #a5d2cc; background: #eaf5f3; color: #185957; }
+.provider-picker .chevron { font-size: 32rpx; }
+.settings-field { margin-top: 24rpx; }
+.settings-help { display: block; margin-top: 10rpx; }
+.settings-actions { display: flex; gap: 16rpx; margin-top: 28rpx; }
+.settings-actions button { flex: 1; padding-inline: 12rpx; }
+.clear-key { width: 100%; margin-top: 18rpx; }
+.settings-status { background: var(--tint); color: var(--brand); }
+.key-hidden { color: var(--muted); display: flex; align-items: center; }
+.privacy { margin: 24rpx 10rpx; line-height: 1.7; }

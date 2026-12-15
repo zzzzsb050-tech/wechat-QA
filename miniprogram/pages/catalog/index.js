@@ -1,4 +1,5 @@
 const { listMaterials } = require('../../utils/api')
+const { openSection } = require('../../utils/chat')
 
 Page({
   data: { materials: [], loading: false, error: '' },
@@ -22,11 +23,11 @@ Page({
   },
 
   openSearch() {
-    wx.navigateTo({ url: '/pages/search/index' })
+    openSection('search')
   },
 
   openFavorites() {
-    wx.navigateTo({ url: '/pages/favorites/index' })
+    openSection('favorites')
   },
 
   openMaterial(event) {

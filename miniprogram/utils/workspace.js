@@ -99,6 +99,10 @@ function getDocument(id) {
   return workspaceRequest(`/api/documents/${encodeURIComponent(id)}`)
 }
 
+function renameDocument(id, name) {
+  return workspaceRequest(`/api/documents/${encodeURIComponent(id)}`, { method: 'PUT', data: { name } })
+}
+
 function deleteDocument(id) {
   return workspaceRequest(`/api/documents/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
@@ -151,5 +155,5 @@ async function uploadDocument(file, onProgress) {
 
 module.exports = {
   getProviders, getSettings, saveSettings, testModel, listDocuments, getDocument, resetWorkspaceSession,
-  deleteDocument, getCitation, askDocuments, searchDocuments, uploadDocument,
+  renameDocument, deleteDocument, getCitation, askDocuments, searchDocuments, uploadDocument,
 }

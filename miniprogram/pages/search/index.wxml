@@ -1,32 +1,38 @@
 <view class="screen">
   <view class="intro">
-    <text class="heading">搜索资料</text>
-    <text class="subtle">结果附上命中的资料和页码。</text>
+    <text class="heading">查找样例原文</text>
+    <text class="subtle">检索样例目录，点结果可查看对应页。</text>
   </view>
-  <view class="card query-card">
-    <input id="search-query" class="query" placeholder="输入课程关键词" aria-label="检索内容" value="{{query}}" maxlength="120" confirm-type="search" bindinput="onQueryInput" bindconfirm="onSearch" disabled="{{loading}}" />
+  <view class="query-card">
+    <view class="filter-box">
+      <input id="search-query" class="query" placeholder="输入课程关键词" aria-label="检索内容" value="{{query}}" maxlength="120" confirm-type="search" bindinput="onQueryInput" bindconfirm="onSearch" disabled="{{loading}}" />
+      <block wx:if="{{query && !loading}}"><button class="action-button clear quiet-link" bindtap="clearQuery" aria-label="清空" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/x.png" mode="aspectFit" aria-hidden="true" /></button></block>
+    </view>
     <button id="search-submit" class="action-button primary query-submit" bindtap="onSearch" loading="{{loading}}" disabled="{{loading}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
       <image wx:if="{{!loading}}" class="action-icon" src="/assets/actions/search-light.png" mode="aspectFit" aria-hidden="true" />
-      <text>{{loading ? '正在检索' : '检索'}}</text>
+      <text>{{loading ? '检索中' : canRetry ? '重试' : '检索'}}</text>
     </button>
   </view>
-
-  <view wx:if="{{error}}" class="state state-error">{{error}}</view>
+  <view wx:if="{{error}}" class="state state-error" id="query-error">{{error}}</view>
+  <view wx:if="{{loading}}" class="state skeleton">正在查找相关原文…</view>
+  <view wx:elif="{{!hasSearched || !results.length}}" class="pair suggestions">
+    <button class="action-button soft" bindtap="tryExample" wx:for="{{suggestions}}" wx:key="*this" data-query="{{item}}" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><text>{{item}}</text></button>
+  </view>
   <view wx:if="{{hasSearched}}" class="results">
     <view class="section-row">
       <text class="section-title">检索结果</text>
       <text class="subtle">{{results.length}} 条</text>
     </view>
-    <view class="search-context">
-      <text class="subtle result-query">检索词 {{searchedQuery}}</text>
+    <view wx:if="{{!results.length}}" class="card blank">
+      <text class="blank-title">未找到相关原文</text>
+      <text class="subtle">可以试试更短的关键词，或点上面的示例。</text>
     </view>
-    <view wx:if="{{!results.length}}" class="state">未找到相关原文。可以试试课件里的术语或更短的关键词。</view>
-    <view wx:for="{{results}}" wx:key="key" class="card search-result" bindtap="openResult" data-id="{{item.materialId}}" data-page="{{item.page}}" hover-class="result-hover">
+    <view wx:for="{{results}}" wx:key="key" class="card search-result" bindtap="openResult" data-id="{{item.materialId}}" data-page="{{item.page}}" hover-class="row-pressed" aria-role="button">
       <view class="result-title-row">
         <text class="result-title">{{item.title}}</text>
         <text class="result-page">第 {{item.page}} 页</text>
       </view>
-      <text class="excerpt" selectable="true">{{item.excerpt}}</text>
+      <text class="excerpt" selectable="true">{{item.snippet.before}}<text class="match">{{item.snippet.match}}</text>{{item.snippet.after}}</text>
       <text class="result-link">查看原文 ›</text>
     </view>
   </view>

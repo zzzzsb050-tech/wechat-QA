@@ -1,5 +1,7 @@
 const { getMaterial, getSource } = require('../../utils/api')
-const { sourceKey, listFavorites, addFavorite, removeFavorite } = require('../../utils/favorites')
+const { sourceKey, findFavorite, addFavorite, toggleBookmark } = require('../../utils/favorites')
+
+const { openSection } = require('../../utils/chat')
 
 Page({
   data: {
@@ -29,7 +31,9 @@ Page({
       const material = this.data.material || await getMaterial(this.materialId)
       if (page > material.pageCount) throw new Error('页码超出资料范围。')
       const source = await getSource(this.materialId, page)
+      const turning = !!this.data.source
       this.setData({ material, source })
+      if (turning && typeof wx.pageScrollTo === 'function') wx.pageScrollTo({ scrollTop: 0, duration: 130 })
       this.refreshFavorite(source)
     } catch (error) {
       this.setData({ error: error.message })
@@ -51,23 +55,18 @@ Page({
   refreshFavorite(source) {
     try {
       const key = sourceKey(source.materialId, source.page)
-      const favorited = listFavorites().some(item => item.key === key)
+      const favorited = !!findFavorite(key)
       this.setData({ favorited, favoriteError: '' })
     } catch (_) {
       this.setData({ favorited: false, favoriteError: '暂时无法读取收藏。' })
     }
   },
 
+  openFavorites() { openSection('favorites') },
+
   toggleFavorite() {
-    const { source, favorited } = this.data
-    if (!source) return
-    try {
-      if (favorited) removeFavorite(sourceKey(source.materialId, source.page))
-      else addFavorite(source)
-      this.refreshFavorite(source)
-      wx.showToast({ title: favorited ? '已取消收藏' : '已收藏', icon: 'none' })
-    } catch (_) {
-      this.setData({ favoriteError: '收藏保存失败，请重试。' })
-    }
+    const { source, loading } = this.data
+    if (!source || loading) return
+    toggleBookmark(this, sourceKey(source.materialId, source.page), () => addFavorite(source))
   },
 })

@@ -1,9 +1,10 @@
 const {
   askDocuments, searchDocuments, listDocuments, getSettings, resetWorkspaceSession,
 } = require('../../utils/workspace')
-const { evidencePath } = require('../../utils/documents')
+const { evidencePath, excerpt, readingPosition, clearPosition } = require('../../utils/documents')
+const { openSection } = require('../../utils/chat')
 
-const allDocuments = { id: '', name: '全部我的资料' }
+const allDocuments = { id: '', name: '全部资料' }
 const maxVisibleTurns = 32
 const keepPreviousTurns = 24
 const maxHistoryCharacters = 80 * 1024
@@ -36,10 +37,10 @@ function historyPageStart(turns, end, limit = maxVisibleTurns) {
   return start
 }
 
-function numberCitations(citations) {
+function numberCitations(citations, query = '') {
   return citations.map(({ id, document_id, document_name, locator, text }, index) => ({
     id, document_id, document_name, locator, number: index + 1,
-    preview: text.length > 280 ? `${text.slice(0, 280)}…` : text,
+    preview: excerpt(text.replace(/\s+/g, ' ').trim(), query, 128),
   }))
 }
 
@@ -49,6 +50,7 @@ Page({
     pendingTurnId: 0, composerError: '', keyboardHeight: 0,
     latestAnchor: '', scrollTarget: '', scopeId: '', scopeName: allDocuments.name,
     scopeIndex: 0, scopes: [allDocuments], scopeMissing: false, setupLoading: false,
+    recentDocuments: [], resume: null, focused: false, modelName: '',
     ready: false, modelReady: false, hasKey: false, setupError: '', setupAuthError: false, resettingWorkspace: false,
   },
 
@@ -65,13 +67,15 @@ Page({
   },
 
   onHide() {
-    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 })
+    this.setData({ keyboardHeight: 0, focused: false })
   },
 
   updateScope(scopes, scopeId) {
     const scopeIndex = scopes.findIndex(scope => scope.id === scopeId)
     return {
       scopes, scopeId, scopeIndex: Math.max(0, scopeIndex), scopeMissing: scopeIndex < 0,
+      recentDocuments: scopes.slice(1, 4),
+      resume: readingPosition(scopes, scopeId),
       scopeName: scopeIndex < 0 ? '所选资料不可用' : scopes[scopeIndex].name,
     }
   },
@@ -95,14 +99,16 @@ Page({
       this.setData({ ...patch, setupError })
     }
     const documentsRequest = listDocuments().then(({ documents }) => {
-      const scopes = [allDocuments, ...documents.map(({ id, name }) => ({ id, name }))]
+      const scopes = [allDocuments, ...documents.map(({ id, name, format, chunk_count }) => ({
+        id, name, kind: (format || '').toUpperCase(), chunks: chunk_count || 0,
+      }))]
       update({ ...this.updateScope(scopes, this.data.scopeId), ready: true })
     }).catch(error => {
       documentsError = error
       update({ ready: false })
     })
     const modelRequest = getSettings().then(settings => {
-      update({ modelReady: true, hasKey: settings.has_api_key })
+      update({ modelReady: true, hasKey: settings.has_api_key, modelName: settings.model || '' })
     }).catch(error => {
       modelError = error
       update({ modelReady: false, hasKey: false })
@@ -130,7 +136,7 @@ Page({
       this.latestTurns = null
       this.setData({
         ...this.updateScope([allDocuments], ''), turns: [], hasOlderTurns: false, archiveStart: -1,
-        latestAnchor: '', scrollTarget: '', composerError: '',
+        latestAnchor: '', scrollTarget: '', composerError: '', question: '', modelName: '',
       })
     } catch (error) {
       this.setData({ setupError: error.message })
@@ -142,7 +148,39 @@ Page({
   },
 
   setChatScope(scopeId) {
+    if (this.data.archiveStart >= 0) this.showLatestTurns()
     this.setData({ ...this.updateScope(this.data.scopes, scopeId), composerError: '' })
+  },
+
+  selectRecent(event) {
+    const id = event.currentTarget.dataset.id
+    if (!this.data.ready || !this.data.scopes.some(item => item.id === id)) return
+    this.setChatScope(id)
+    this.setData({ focused: true })
+  },
+
+  selectAll() {
+    this.setChatScope('')
+  },
+
+  browseScope() {
+    if (!this.data.ready || !this.data.scopeId || this.data.scopeMissing) return
+    wx.navigateTo({ url: '/pages/document/index?id=' + encodeURIComponent(this.data.scopeId) })
+  },
+
+  continueReading() {
+    const { resume, ready } = this.data
+    if (ready && resume) wx.navigateTo({ url: evidencePath(resume.documentId, resume.chunkId) })
+  },
+
+  discardPosition() {
+    if (!this.data.resume) return
+    try {
+      clearPosition(this.data.resume.documentId)
+      this.setData({ resume: null })
+    } catch (_) {
+      wx.showToast({ title: '无法清除阅读位置，请重试', icon: 'none' })
+    }
   },
 
   onScopeChange(event) {
@@ -154,26 +192,24 @@ Page({
     this.setData({ question: event.detail.value, composerError: '' })
   },
 
+  onConfirm() {
+    return this.data.hasKey && this.data.modelReady ? this.onAsk() : this.onSearch()
+  },
+
   onKeyboardHeightChange(event) {
     const height = Math.max(0, Number(event.detail.height) || 0)
     if (height !== this.data.keyboardHeight) this.setData({ keyboardHeight: height })
   },
 
   onComposerBlur() {
-    if (this.data.keyboardHeight) this.setData({ keyboardHeight: 0 })
+    this.setData({ keyboardHeight: 0, focused: false })
   },
 
-  openLibrary() {
-    wx.navigateTo({ url: '/pages/library/index' })
-  },
-
-  openSettings() {
-    wx.navigateTo({ url: '/pages/settings/index' })
-  },
-
-  openSamples() {
-    wx.navigateTo({ url: '/pages/catalog/index' })
-  },
+  openLibrary() { openSection('library') },
+  openSettings() { openSection('settings') },
+  openSamples() { openSection('catalog') },
+  openProfile() { openSection('profile') },
+  openSampleSearch() { openSection('search') },
 
   onAsk() {
     return this.startTurn('ask')
@@ -215,7 +251,9 @@ Page({
     if (this.data.pendingTurnId || this.data.archiveStart >= 0) return
     const question = this.data.question.trim()
     let error = this.checkSetup(action)
-    if (!question || question.length > 500 || !/[a-z0-9\u3400-\u9fff]/i.test(question.normalize('NFKC'))) {
+    if (!question) {
+      error = '请输入问题或检索词。'
+    } else if (question.length > 500 || !/[a-z0-9\u3400-\u9fff]/i.test(question.normalize('NFKC'))) {
       error = '请输入 500 字以内且包含文字或数字的内容。'
     } else if (this.data.ready && (this.data.scopeMissing || this.data.scopes.length < 2)) {
       error = '请选择有效的文档，或先导入资料。'
@@ -225,7 +263,22 @@ Page({
       return
     }
 
-    const { scopeId, scopeName } = this.data
+    return this.appendTurn(action, question, this.data.scopeId, this.data.scopeName)
+  },
+
+  searchInstead(event) {
+    if (this.data.pendingTurnId || !this.data.ready || this.data.archiveStart >= 0) return
+    const turn = this.getTurn(event.currentTarget.dataset.turn)
+    if (!turn || !['error', 'no_evidence', 'uncited'].includes(turn.status)) return
+    const scope = this.data.scopes.find(item => item.id === (turn.action === 'ask' ? turn.scopeId : ''))
+    if (!scope || this.data.scopes.length < 2) {
+      this.setData({ composerError: '原资料已不可用，请选择其他资料。' })
+      return
+    }
+    return this.appendTurn('search', turn.question, scope.id, scope.name, true)
+  },
+
+  appendTurn(action, question, scopeId, scopeName, keepDraft = false) {
     const turn = {
       id: ++this.nextTurnId, question, action, scopeId, scopeName, status: 'pending',
       citations: [], answerParts: [], error: '',
@@ -239,8 +292,8 @@ Page({
       append = { turns: batch.slice(start), hasOlderTurns: true }
     }
     this.scrollToLatest({
-      ...append, pendingTurnId: turn.id, question: '',
-      composerError: '', keyboardHeight: 0,
+      ...append, pendingTurnId: turn.id, question: keepDraft ? this.data.question : '',
+      composerError: '', keyboardHeight: 0, focused: false,
     })
     if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard()
     return this.executeTurn(turn)
@@ -255,6 +308,11 @@ Page({
       this.setData({ composerError: error })
       return
     }
+    if (turn.scopeId && !this.data.scopes.some(scope => scope.id === turn.scopeId)) {
+      this.setData({ composerError: '原资料已不可用，请选择其他资料。' })
+      return
+    }
+    this.setData({ composerError: '' })
     this.updateTurn(turn.id, { status: 'pending', error: '' }, turn.id)
     return this.executeTurn(turn)
   },
@@ -274,7 +332,7 @@ Page({
         result = { status, citations, answerParts: grounded ? parts : [] }
       } else {
         const { results } = await searchDocuments({ query: turn.question, ...scope })
-        result = { status: results.length ? 'found' : 'no_evidence', citations: numberCitations(results) }
+        result = { status: results.length ? 'found' : 'no_evidence', citations: numberCitations(results, turn.question) }
       }
     } catch (error) {
       result = { status: 'error', error: error.message }
@@ -288,7 +346,13 @@ Page({
     const turn = { ...this.data.turns[index], ...changes }
     if (this.data.archiveStart >= 0) this.archivedTurns[this.data.archiveStart + index] = turn
     const state = { [`turns[${index}]`]: turn, pendingTurnId }
-    if (index === this.data.turns.length - 1) this.scrollToLatest(state)
+    // Anchor long replies at the beginning. The last citation must not hide the answer.
+    if (index === this.data.turns.length - 1 && (turn.citations.length > 2 ||
+      turn.answerParts.reduce((n, part) => n + part.value.length, 0) > 140)) {
+      this.setData({ ...state, scrollTarget: '' }, () => {
+        if (!this.data.pendingTurnId) this.setData({ scrollTarget: `chat-reply-${id}` })
+      })
+    } else if (index === this.data.turns.length - 1) this.scrollToLatest(state)
     else this.setData(state)
   },
 
@@ -301,6 +365,16 @@ Page({
 
   getTurn(id) {
     return this.data.turns.find(turn => turn.id === Number(id))
+  },
+
+  copyAnswer(event) {
+    const turn = this.getTurn(event.currentTarget.dataset.turn)
+    if (turn?.status !== 'answered') return
+    const lines = turn.citations.map(c => `[${c.number}] ${c.document_name} · ${c.locator}`)
+    wx.setClipboardData({
+      data: [turn.answerParts.map(part => part.value).join(''), '', ...lines].join('\n'),
+      fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }),
+    })
   },
 
   openCitation(event) {

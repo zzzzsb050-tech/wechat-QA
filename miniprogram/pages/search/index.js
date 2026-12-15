@@ -1,12 +1,22 @@
 const { searchMaterials } = require('../../utils/api')
+const { excerpt } = require('../../utils/documents')
 
 Page({
   data: {
     query: '', loading: false, error: '', hasSearched: false, results: [], searchedQuery: '',
+    suggestions: ['FastAPI', '合法域名', '索引'], canRetry: false,
   },
 
   onQueryInput(event) {
-    this.setData({ query: event.detail.value, error: '' })
+    if (this.data.loading) return
+    this.setData({ query: event.detail.value, error: '', canRetry: false, hasSearched: false, results: [] })
+  },
+
+  clearQuery() { this.onQueryInput({ detail: { value: '' } }) },
+  tryExample(event) {
+    if (this.data.loading) return
+    this.onQueryInput({ detail: { value: event.currentTarget.dataset.query } })
+    return this.onSearch()
   },
 
   async onSearch() {
@@ -21,11 +31,11 @@ Page({
       return
     }
 
-    this.setData({ loading: true, error: '', hasSearched: false })
+    this.setData({ loading: true, error: '', hasSearched: false, canRetry: false })
     try {
       const response = await searchMaterials(query)
       const results = response.results.map(item => ({
-        ...item, key: `${item.materialId}:${item.page}`,
+        ...item, key: `${item.materialId}:${item.page}`, snippet: excerpt(item.excerpt, query, 220),
       }))
       this.setData({
         results,
@@ -33,7 +43,7 @@ Page({
         hasSearched: true,
       })
     } catch (error) {
-      this.setData({ error: error.message })
+      this.setData({ error: error.message, canRetry: true })
     } finally {
       this.setData({ loading: false })
     }

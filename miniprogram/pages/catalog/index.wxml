@@ -1,31 +1,29 @@
-<view class="screen sample-screen">
-  <view class="sample-actions">
-    <button class="action-button secondary sample-search" id="start-search" bindtap="openSearch" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/search.png" mode="aspectFit" aria-hidden="true" />
-      <text>搜索样例</text>
-    </button>
-    <button class="action-button secondary" id="start-favorites" bindtap="openFavorites" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/bookmark.png" mode="aspectFit" aria-hidden="true" />
-      <text>我的收藏</text>
-    </button>
+<view class="screen">
+  <view class="intro">
+    <text class="heading">先试一份样例</text>
+    <text class="subtle">无需导入文件或配置模型。可以按页阅读，也可以用关键词查找原文。</text>
   </view>
-  <view wx:if="{{loading}}" class="state">正在读取样例资料…</view>
+  <view class="pair sample-actions">
+    <button class="action-button primary sample-search" bindtap="openSearch" id="start-search" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/search-light.png" mode="aspectFit" aria-hidden="true" /><text>搜索样例</text></button>
+    <button class="action-button secondary" bindtap="openFavorites" id="start-favorites" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/bookmark.png" mode="aspectFit" aria-hidden="true" /><text>我的收藏</text></button>
+  </view>
+  <view wx:if="{{loading}}" class="state skeleton">正在读取样例资料…</view>
   <view wx:elif="{{error}}" class="state state-error">
     <text>{{error}}</text>
-    <button class="action-button secondary" bindtap="loadMaterials" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90">
-      <image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" />
-      <text>重新加载</text>
-    </button>
+    <button class="action-button secondary" bindtap="loadMaterials" hover-class="action-pressed" hover-start-time="0" hover-stay-time="90"><image class="action-icon" src="/assets/actions/refresh.png" mode="aspectFit" aria-hidden="true" /><text>重新加载</text></button>
   </view>
   <view wx:elif="{{!materials.length}}" class="state">暂无样例资料。</view>
-  <view wx:else class="card catalog-list">
-    <view wx:for="{{materials}}" wx:key="id" class="page-row catalog-item" bindtap="openMaterial" data-id="{{item.id}}" hover-class="catalog-hover">
-      <view class="format-tab">{{item.format}}</view>
-      <view class="catalog-copy">
-        <text class="catalog-title">{{item.title}}</text>
-        <text class="subtle">{{item.pageCount}} 页</text>
+  <block wx:else>
+    <view class="section-row"><text class="section-title">样例目录</text><text class="subtle">{{materials.length}} 份</text></view>
+    <view class="card catalog-list">
+      <view wx:for="{{materials}}" wx:key="id" class="page-row catalog-item" bindtap="openMaterial" data-id="{{item.id}}" hover-class="row-pressed" aria-role="button">
+        <view class="file-tag">{{item.format}}</view>
+        <view class="row-body">
+          <text class="row-title">{{item.title}}</text>
+          <text class="subtle">{{item.pageCount}} 页</text>
+        </view>
+        <text class="chevron" aria-hidden="true">›</text>
       </view>
-      <text class="chevron" aria-hidden="true">›</text>
     </view>
-  </view>
+  </block>
 </view>

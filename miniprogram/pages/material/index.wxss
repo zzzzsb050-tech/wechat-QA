@@ -1,3 +1,1 @@
-.page-list { overflow: hidden; }
-.page-tap { background: #eaf5f3; }
-.more-pages { display: block; margin-top: 15rpx; }
+.page-row { min-height: 112rpx; font-weight: 550; }
