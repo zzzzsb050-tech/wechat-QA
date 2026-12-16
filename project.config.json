@@ -1,0 +1,17 @@
+{
+  "description": "课程资料检索与带出处问答",
+  "projectname": "wechat-QA",
+  "appid": "wxe0138f44612dd9eb",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "minified": true
+  },
+  "watchOptions": {
+    "ignore": [
+      "backend/**"
+    ]
+  }
+}

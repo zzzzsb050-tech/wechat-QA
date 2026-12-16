@@ -4,14 +4,24 @@
 
 ## 本地启动
 
-需要 Python 3.11 或更新版本、[uv](https://docs.astral.sh/uv/) 和微信开发者工具。
+准备 Python 3.11 或更新版本、[uv](https://docs.astral.sh/uv/) 和微信开发者工具。先在仓库根目录打开终端，启动资料服务。首次启动时 uv 会按锁文件安装依赖。
 
 ```powershell
 cd backend
-uv run --locked uvicorn main:app --host 127.0.0.1 --port 8765
+uv run --locked --no-dev uvicorn main:app --host 127.0.0.1 --port 8765
 ```
 
-在微信开发者工具中导入 `miniprogram/`。本地接口地址集中在 `miniprogram/app.js`。使用游客 AppID 和本机地址时，在开发者工具里联调。真机需要把地址换成设备可访问的 HTTPS 后端，并在相应小程序后台配置请求和上传合法域名。
+保持终端开启，访问 [服务状态](http://127.0.0.1:8765/api/health) 确认 `status` 为 `ok`。在微信开发者工具中导入**仓库根目录**，点击「编译」。根目录的 `project.config.json` 已指定 `miniprogram/` 为小程序源码目录。使用有该 AppID 开发权限的微信账号，或在本机换用自己有权限的 AppID。前端无需单独安装 npm 依赖。
+
+模拟器默认连接同一台电脑的 `http://127.0.0.1:8765`。如果以前导入过旧项目，请检查开发者工具中本地调试的域名校验设置，已有的 `project.private.config.json` 可能覆盖项目配置。
+
+### 手机扫码联调
+
+1. 电脑和手机连接同一个可信 Wi-Fi，确认设备可以互访。找到电脑在该网络中的 IPv4 地址。
+2. 在 `backend/` 下运行上面的命令，把 `--host` 后的 `127.0.0.1` 换成电脑的局域网地址。将 `miniprogram/service.js` 中的地址改为同一个 IP，端口仍为 `8765`。
+3. 手机浏览器访问 `http://电脑的局域网地址:8765/api/health`，确认能连接。重新编译，点击「预览」，用手机微信扫码。换回电脑调试时把两处地址都恢复为 `127.0.0.1`。
+
+局域网 HTTP 仅用于非敏感资料的开发联调，请勿通过明文连接传输真实模型密钥。正式部署需配置手机可访问的 HTTPS 服务及合法域名。参见[微信小程序局域网通信](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/mDNS.html)。
 
 ## 中文 PDF 的原文定位
 
@@ -27,7 +37,7 @@ uv run --locked uvicorn main:app --host 127.0.0.1 --port 8765
 
 ## 页面与验收
 
-11 个页面使用统一的蓝白界面。主色、底色和前景文字变量在 `miniprogram/app.wxss`，导航栏在 `miniprogram/app.json`。本地验收请将待检查的压缩包解压，导入其中的 `miniprogram/` 目录。课程归档只包含小程序运行文件，后端从本仓库的 `backend/` 启动。
+11 个页面使用统一的蓝白界面。主色、底色和前景文字变量在 `miniprogram/app.wxss`，导航栏在 `miniprogram/app.json`。课程源码包包含前端、后端和项目配置。解压后可按上面的步骤从包内启动后端，导入包含 `backend/` 和 `miniprogram/` 的根目录。
 
 试用时可检查四个边界。输入纯空白、纯标点或过长文字时应提示原因。后端断开时搜索页应保留原词，恢复连接后可重试。提问等待时重复点击应只进入一次请求。同一份资料的试读、收藏和提问必须能指向相同文件与位置。
 

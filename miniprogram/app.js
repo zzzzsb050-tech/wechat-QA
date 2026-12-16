@@ -1,5 +1,5 @@
+const apiBase = require('./service')
+
 App({
-  globalData: {
-    apiBase: 'http://127.0.0.1:8765',
-  },
+  globalData: { apiBase },
 })
